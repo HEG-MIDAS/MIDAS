@@ -1,4 +1,5 @@
-# Image de production MIDAS / GExplore : application Django + scrapers (Climacity, SABRA, VHG)
+# Image de production MIDAS / GExplore : application Django + collecteurs (Climacity, SABRA, VHG,
+# MeteoSuisse, Agrometeo, OFEV, Alplakes)
 # Le meme image sert deux services : l'application web (CMD par defaut) et la recolte planifiee
 # (« collector » : supercronic /app/docker/crontab, voir docker-compose.prod.yml).
 FROM python:3.13-slim-bookworm
@@ -56,15 +57,19 @@ COPY MIDAS_docker_launcher.sh /app/MIDAS_docker_launcher.sh
 COPY Climacity /app/Climacity
 COPY SABRA /app/SABRA
 COPY VHG /app/VHG
+COPY MeteoSuisse /app/MeteoSuisse
+COPY Agrometeo /app/Agrometeo
+COPY OFEV /app/OFEV
+COPY Alplakes /app/Alplakes
 COPY logs /app/logs
 ## Django App
 COPY MIDAS /app/MIDAS
 COPY static /app/static
 COPY media /app/media
 ## DB Update Default value
-COPY sources.csv stations_coordinates.csv /app/
+COPY sources.csv stations_coordinates.csv parameters.csv /app/
 ## Taches planifiees (docker/crontab) : collect.py (recolte avec rattrapage) ; zip-folder.sh : archives
-COPY collect.py zip-folder.sh /app/
+COPY collect.py collect_common.py zip-folder.sh /app/
 
 # Env variables
 ARG DJANGO_SETTINGS_MODULE=MIDAS.settings.prod

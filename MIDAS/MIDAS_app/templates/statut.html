@@ -1,7 +1,5 @@
 {% extends 'layouts/base.html' %}
 {% block body_content %}
-{% load sources %}
-{% autoescape off %}
 <div class="d-flex w-100 flex-column align-items-center mt-5">
     <div class="row w-100">
         <div class="col-1"></div>
@@ -13,7 +11,8 @@
     <div class="row w-100">
         <div class="col-1"></div>
         <div class="col-10">
-            <table class="table">
+            <div class="table-responsive">
+            <table class="table align-middle">
                 <thead>
                     <tr>
                         <th scope="col">Nom</th>
@@ -22,21 +21,18 @@
                     </tr>
                 </thead>
                 <tbody>
+                    {% for source in sources %}
                     <tr>
-                        <th scope="row">ClimaCity</th>
-                        <td>{% status 'climacity' %}</td>
-                        <td><img src="/statut/climacity.svg" alt=""></td>
+                        <th scope="row"><a href="{{ source.site }}" target="_blank" rel="noopener">{{ source.name }}</a></th>
+                        <td>{% if source.available %}<i class="status fa-solid fa-circle-check" title="La source est accessible"></i><span class="d-none d-sm-inline"> La source est accessible</span><span class="visually-hidden d-sm-none">La source est accessible</span>{% else %}<i class="status fa-solid fa-circle-xmark" title="La source n'est pas accessible"></i><span class="d-none d-sm-inline"> La source n'est pas accessible</span><span class="visually-hidden d-sm-none">La source n'est pas accessible</span>{% endif %}</td>
+                        <td><img src="/statut/{{ source.slug }}.svg" alt="Badge {{ source.name }}"></td>
                     </tr>
-                    <tr>
-                        <th scope="row">SABRA</th>
-                        <td>{% status 'sabra' %}</td>
-                        <td><img src="/statut/sabra.svg" alt=""></td>
-                    </tr>
+                    {% endfor %}
                 </tbody>
             </table>
+            </div>
         </div>
         <div class="col-1"></div>
     </div>
 </div>
-{% endautoescape %}
 {% endblock %}

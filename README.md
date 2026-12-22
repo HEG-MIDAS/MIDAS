@@ -20,19 +20,35 @@ Concernant la base de données, nous avons opté pour SQLite pour sa rapidité, 
 
 ## Données
 
-Les données disponibles sur [https://www.gexplore.ch/](https://www.gexplore.ch/) sont extraites de la station de mesures de l'HEPIA ([Climacity](https://www.climacity.org/)), des stations de mesure du Service de l'air, du bruit et des rayonnements non ionisants ([SABRA](https://www.ge.ch/organisation/ocev-service-air-du-bruit-rayonnements-non-ionisants)) de Genève, ainsi que des mesures de l'Office cantonal de l'eau ([OCEau](https://www.ge.ch/organisation/office-cantonal-eau-oceau)).
+Les données disponibles sur [https://www.gexplore.ch/](https://www.gexplore.ch/) proviennent de sources publiques sur le canton de Genève : la station de mesures de l'HEPIA ([Climacity](https://www.climacity.org/)), les stations du Service de l'air, du bruit et des rayonnements non ionisants ([SABRA](https://www.ge.ch/organisation/ocev-service-air-du-bruit-rayonnements-non-ionisants)), la Veille hydrologique de l'Office cantonal de l'eau ([VHG](https://vhg.ch/), OCEau), l'open data de [MétéoSuisse](https://opendatadocs.meteoswiss.ch/), les stations [Agrometeo](https://www.agrometeo.ch/) d'Agroscope, les stations hydrologiques fédérales de l'[OFEV](https://www.hydrodaten.admin.ch/) et le modèle du Léman d'[Alplakes](https://www.alplakes.eawag.ch/) (Eawag). Les mentions de source et licences à respecter sont listées sur la page « À propos » (section Crédits).
+
+### Format commun
+
+Chaque collecteur écrit `media/transformed/<Source>/<Station>/<année>_<Station>.csv` :
+
+- première colonne = heure **UTC** (`gmt`, ou `localtime` pour VHG, qui est aussi de l'UTC : le conteneur de production tourne en UTC) ; une ligne par heure, la ligne `H:00` couvre l'intervalle `[H, H+1[` ;
+- mêmes noms de paramètres d'une source à l'autre (`Tamb_Avg`, `HRamb_Avg`, `Prec_Tot`, `Vv_Avg`, `Vv_Max`, `Dv_Avg`, `Pa_Avg`, `Gh_Avg`, `DEB`, `Teau_Avg`, ...) ; les descriptions des nouveaux paramètres sont dans [`parameters.csv`](parameters.csv) ;
+- les valeurs journalières sont placées sur une seule ligne : à 06:00 pour les cumuls 6 h-6 h UTC de MétéoSuisse (`*_Jour`), à 00:00 pour la série homogène ; la phénologie (jour de l'année de l'observation) au 1er janvier ;
+- une valeur absente est une case vide ; une nouvelle colonne est ajoutée à la fin de l'en-tête sans toucher aux anciennes lignes ([`collect_common.py`](collect_common.py) fusionne colonne par colonne et écrit les fichiers de façon atomique).
+
+Les noms de stations ne contiennent ni `_` ni `.` (ils sont relus dans le nom des fichiers) et sont uniques toutes sources confondues. Leurs coordonnées sont dans [`stations_coordinates.csv`](stations_coordinates.csv) : `insert_ssp_db` les reporte sur les stations qui n'en ont pas encore.
 
 ### Récolte automatique
 
-Le service `collector` (même image que l'application, commande `supercronic -passthrough-logs /app/docker/crontab`) lance les collecteurs selon [`docker/crontab`](docker/crontab) ; leur sortie apparaît dans les logs du conteneur. [`collect.py`](collect.py) reprend chaque source là où ses fichiers s'arrêtent, par tranches de 31 jours, jusqu'à la veille : une récolte manquée ou en échec est rattrapée au passage suivant.
+Le service `collector` (même image que l'application, commande `supercronic -passthrough-logs /app/docker/crontab`) lance les collecteurs selon [`docker/crontab`](docker/crontab) ; leur sortie apparaît dans les logs du conteneur. [`collect.py`](collect.py) lance chaque source : celles « avec rattrapage » reprennent là où leurs fichiers s'arrêtent, par tranches de 31 jours, jusqu'à la veille ; les autres relisent une fenêtre récente. Une récolte manquée ou en échec est donc rattrapée au passage suivant. Un verrou (`media/.collect_<source>.lock`) empêche deux exécutions simultanées du même collecteur.
 
-| Source | Collecteur | Fréquence (UTC) | Remarques |
+| Source (`collect.py`) | Collecteur | Fréquence (UTC) | Remarques |
 |---|---|---|---|
-| Climacity (station Prairie, HEPIA) | `Climacity/climacity.py` | toutes les 6 h | Depuis 2025, climacity.org est un Grafana : le collecteur lit son tableau de bord public, qui ne donne que les **48 dernières heures** (pas de rattrapage possible). Visibilité, PM2.5 et PM10 n'y figurent plus ; hc, az et tsv sont calculés. |
-| SABRA | `SABRA/sabra.py` | 04:30 | Scraping de ropag-data.ch avec Firefox headless. |
-| VHG | `VHG/vhg.py` | 05:00 | API vhg.ch, identifiants `env_username_VHG` et `env_encrypted_password_VHG`. |
+| Climacity (`climacity`) | `Climacity/climacity.py` | toutes les 6 h | Depuis 2025, climacity.org est un Grafana : le collecteur lit son tableau de bord public, qui ne donne que les **48 dernières heures** (pas de rattrapage possible). Visibilité, PM2.5 et PM10 n'y figurent plus ; hc, az et tsv sont calculés. |
+| SABRA (`sabra`) | `SABRA/sabra.py` | 04:30, rattrapage | Scraping de ropag-data.ch avec Firefox headless. |
+| MétéoSuisse (`meteosuisse`) | `MeteoSuisse/meteosuisse.py` | toutes les 6 h | Open data (CC BY 4.0) : Genève-Cointrin (horaire), précipitations et neige journalières de Genève-Aïre et Jussy, pollen de Genève, série homogène de Genève, phénologie de Cartigny et Versoix. Les heures MétéoSuisse marquent la **fin** de l'intervalle : décalées d'une heure. `--historique` relit toute l'histoire (Cointrin depuis 1981, Jussy depuis 1900, série homogène depuis 1864). |
+| Agrometeo (`agrometeo`) | `Agrometeo/agrometeo.py` | 04:15, rattrapage | 11 stations genevoises d'Agroscope. Valeurs 10 min en heure locale (avec heure d'été) converties en UTC puis agrégées à l'heure (6 valeurs pour les cumuls, au moins 5 sinon) ; les prévisions Meteoblue renvoyées après la dernière mesure sont écartées. Historique depuis 2003 environ : `agrometeo.py -s 2003-01-01 -e <hier>`. Usage commercial soumis à autorisation. |
+| OFEV (`ofev`, `ofev-graphiques`) | `OFEV/ofev.py` | toutes les 10 min, et 03:45 | Débit, niveau et température de l'eau de 5 stations (Léman à Sécheron, Arve, Rhône à la Halle de l'Île et à Chancy, Allondon). LINDAS ne donne que la dernière mesure : les mesures brutes sont gardées dans `media/original/OFEV` et moyennées par heure. `--graphiques 7` (chaque nuit) ou `40` relit les graphiques d'hydrodaten.admin.ch pour combler les trous ; l'OFEV ne publie pas plus de 40 jours (historique sur commande auprès de l'OFEV). Données provisoires. |
+| Alplakes (`alplakes`) | `Alplakes/alplakes.py` | 07:00 | Température de l'eau du Léman **calculée par un modèle** (Delft3D, Eawag, CC BY 4.0), pas de 3 h, rade de Genève (1 m) et Petit-Lac (1, 10, 30 m). 7 derniers jours par défaut, `-s 2019-01-01` pour l'historique (lent : tranches de 14 jours). Les prévisions ne sont pas enregistrées. |
+| VHG (`vhg`, `vhg-valide`) | `VHG/vhg_public.py` | 01/07/13/19 h, et dimanche 02:00 | Portail public vhg.ch de l'OCEau. Sans option : 7 derniers jours (valeurs brutes, non validées, relues dans les graphiques du portail ; une station dont la dernière valeur ne correspond pas à celle affichée par le portail est ignorée). `--valide [-s -e]` : export des valeurs horaires validées (débit, température, pluie ; l'année précédente par défaut), qui remplacent les valeurs brutes. La validation a du retard (12.2026 : validé jusqu'à fin 2025, température 2025 pas encore validée) ; le niveau (`HLM`) n'existe qu'en temps réel. |
+| VHG, ancienne API (`vhg-api`) | `VHG/vhg.py` | — | API authentifiée de vhg.ch (identifiants `env_username_VHG` et `env_encrypted_password_VHG`) ; le compte de la HES n'a plus accès (12.2026). Gardée au cas où un accès serait rétabli. |
 
-Ensuite `insert_ssp_db` (05:30) ajoute en base les stations et paramètres apparus, et `zip-folder.sh` (03:00) refait les archives téléchargeables. Lancement à la main : `python3 collect.py sabra --dry-run` affiche les commandes, sans `--dry-run` il récolte.
+Ensuite `insert_ssp_db` (05:30) ajoute en base les sources, stations et paramètres apparus (descriptions et coordonnées comprises), et `zip-folder.sh` (03:00) refait les archives téléchargeables. Lancement à la main : `python3 collect.py <source> --dry-run` affiche la commande, sans `--dry-run` il récolte.
 
 ## Backend
 
@@ -82,7 +98,8 @@ Depuis un terminal du conteneur (`devcontainer exec --workspace-folder . bash`) 
 - `python MIDAS/manage.py <commande>` : commandes Django (`insert_ssp_db`, `update_db_params_infos`, `test`, ...)
 - `python Climacity/climacity.py` : récolte Climacity (48 dernières heures)
 - `python SABRA/sabra.py -s 2024-01-01 -e 2024-01-02` : récolte SABRA (Firefox headless)
-- `python collect.py sabra|vhg|climacity` : récolte avec rattrapage, comme en production
+- `python collect.py <source>` : récolte comme en production (sources : voir le tableau « Récolte automatique »)
+- `python MeteoSuisse/meteosuisse.py --historique`, `python OFEV/ofev.py --graphiques 40`, `python VHG/vhg_public.py --valide -s 2025-01-01 -e 2025-12-31` : historiques
 - `pip install <paquet>` puis ajout de la version dans `requirements.txt`
 
 Les variables d'environnement `DJANGO_SECRET_KEY`, `DJANGO_DEBUG` (`1`/`0`) et `DJANGO_CSRF_TRUSTED_ORIGINS` (origines séparées par des virgules) surchargent `MIDAS/MIDAS/settings/base.py`.

@@ -221,6 +221,7 @@
     <button type="button" class="btn btn-outline-primary" onclick="handleAdvancedOrMap(this)">Avancé</button>
 </div>
 
+{{ sources|json_script:"sources-data" }}
 {% compress js inline %}
     <script type="text/javascript" src="{% static 'js/dashboard/variables.js' %}"></script>
     <script type="text/javascript" src="{% static 'js/dashboard/utils.js' %}"></script>

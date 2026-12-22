@@ -1,5 +1,9 @@
 name,url,infos
-Climacity,https://www.climacity.org/,
-SABRA,https://www.ropag-data.ch/gechairmo/i_extr.php,
+Climacity,https://www.climacity.org/,"Station Prairie de l'HEPIA (Genève)"
+SABRA,https://www.ropag-data.ch/gechairmo/i_extr.php,"Qualité de l'air, Service de l'air, du bruit et des rayonnements non ionisants (SABRA), État de Genève"
 IDAWEB,https://gate.meteoswiss.ch/idaweb,Service MétéoSuisse
-VHG,https://vhg.ch/io/web_service_json.php,
+VHG,https://vhg.ch/,"Veille hydrologique du canton de Genève, Office cantonal de l'eau (OCEau)"
+MétéoSuisse,https://opendatadocs.meteoswiss.ch/,"Source : MétéoSuisse (open data, licence CC BY 4.0)"
+Agrometeo,https://www.agrometeo.ch/,"Source : Agrometeo, Agroscope"
+OFEV,https://www.hydrodaten.admin.ch/,"Source : OFEV (Office fédéral de l'environnement), données hydrologiques"
+Alplakes,https://www.alplakes.eawag.ch/,"Source : Alplakes, Eawag (licence CC BY 4.0) ; valeurs calculées par un modèle"
