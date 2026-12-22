@@ -492,12 +492,14 @@ hr.dashed {
     .modal-content {
         width: 100%;
     }
-    /* Mode avancé : marges de 10 % supprimées */
-    #midas-container-advanced {
-        padding-left: 1rem;
-        padding-right: 1rem;
+    /* Mode avancé : les marges de 10 % deviennent une petite marge fixe. utils.js affiche le
+       conteneur en display inline, son padding ne s'applique donc pas aux blocs qu'il contient :
+       la marge est mise sur ses enfants directs. */
+    #midas-container-advanced > * {
+        margin-left: 1rem;
+        margin-right: 1rem;
     }
-    .accordion, .title, #EchartsParameters {
+    #EchartsParameters {
         margin-left: 0;
         margin-right: 0;
     }
