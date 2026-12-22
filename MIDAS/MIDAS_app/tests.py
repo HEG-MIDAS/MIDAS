@@ -76,3 +76,17 @@ class ManageDataTest(TestCase):
         self.client.logout()
         response = self.download('transformed/Source/Station/2025_Station.csv')
         self.assertEqual(response.status_code, 302)
+
+
+class AssetTagTest(TestCase):
+    """Les CSS du site ont une adresse qui change avec leur contenu (cache des navigateurs)."""
+
+    def render(self, path):
+        from django.template import Context, Template
+        return Template("{% load assets %}{% asset '" + path + "' %}").render(Context())
+
+    def test_versioned_url(self):
+        self.assertRegex(self.render('css/main.css'), r'^/static/css/main\.css\?v=[0-9a-f]{10}$')
+
+    def test_unknown_file_has_no_version(self):
+        self.assertEqual(self.render('css/inexistant.css'), '/static/css/inexistant.css')

@@ -1,8 +1,9 @@
 {% extends 'layouts/base.html' %}
+{% load assets %}
 {% load static %}
 {% load compress %}
 {% block extracss %}
-    <link rel="stylesheet" href="/static/css/dashboard.css">
+    <link rel="stylesheet" href="{% asset 'css/dashboard.css' %}">
     <link rel="stylesheet" href="/static/lib/leaflet/leaflet.css">
 {% endblock %}
 
