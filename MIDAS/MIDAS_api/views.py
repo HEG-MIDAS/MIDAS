@@ -13,6 +13,7 @@ from rest_framework import generics
 from django.conf import settings
 from .serializers import StatusSerializer, SourceSerializer, StationSerializer, ParameterSerializer, ParametersOfStationSerializer, FavoriteGroupSerializer, ParametersOfStationStationsSerializer
 from MIDAS_app.models import Source, Station, Parameter, ParametersOfStation, GroupOfFavorite, Token
+from MIDAS_app.source_status import SOURCES, unavailable_count
 from rest_framework import exceptions
 from django.contrib.gis.geoip2 import GeoIP2
 from rest_framework.throttling import BaseThrottle, UserRateThrottle,AnonRateThrottle
@@ -116,20 +117,10 @@ class StatusThirdPartyView(views.APIView):
     def get(self, request):
 
         data = {}
-        sources = Source.objects.all()
-        urls = [source.url for source in sources]
-        dic = {'sabra':'https://www.ropag-data.ch/gechairmo/i_extr.php','climacity':'http://www.climacity.org/Axis/'}
-        count = 0
-        for k in dic:
-            try:
-                resp = requests.get(dic[k])
-                if resp.status_code != 200:
-                    count+=1
-            except:
-                count+=1
+        count = unavailable_count()
         if(count == 0):
             data['status'] = "Toutes les sources sont opérationnelles"
-        elif(count != 0 and count < len(dic)):
+        elif(count < len(SOURCES)):
             data['status'] = "Certaines sources ne sont pas accessibles"
         else:
             data['status'] = "Aucune des sources n\'est accessible"
