@@ -1,6 +1,7 @@
 {% extends 'layouts/base.html' %}
+{% load assets %}
 {% block extracss%}
-<link rel="stylesheet" href="/static/css/registration.css">
+<link rel="stylesheet" href="{% asset 'css/registration.css' %}">
 {% endblock %}
 {% block js%}
 <script src="/static/lib/fontawesome/fontawesome.js" crossorigin="anonymous"></script>

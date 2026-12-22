@@ -1,7 +1,8 @@
 {% extends 'layouts/base.html' %}
+{% load assets %}
 {% load static %}
 {% block extracss %}
-    <link rel="stylesheet" href="/static/css/about.css">
+    <link rel="stylesheet" href="{% asset 'css/about.css' %}">
 {% endblock %}
 
 {% block extrajs %}
