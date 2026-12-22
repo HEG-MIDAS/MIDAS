@@ -55,3 +55,29 @@ p a:hover {
 p {
     text-align:justify;
 }
+
+/* Responsive : téléphones */
+@media (max-width: 767.98px) {
+    /* colonnes vides de marge (col-1 | col-10 | col-1) : toute la largeur sur téléphone */
+    .midas-container .row > .col-1:empty {
+        display: none;
+    }
+    .midas-container .row > .col-1:empty + .col-10 {
+        flex: 0 0 100%;
+        width: 100%;
+        max-width: 100%;
+    }
+    .balise-infos {
+        margin-left: 0;
+        margin-right: 0;
+    }
+}
+@media (max-width: 575.98px) {
+    /* le texte justifié laisse de grands blancs sur un écran étroit */
+    p {
+        text-align: left;
+    }
+    p a, li {
+        overflow-wrap: break-word;
+    }
+}

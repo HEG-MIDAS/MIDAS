@@ -6,6 +6,25 @@
 // Echarts
 //////////////////////////////////////////////////////////////////////////////////////
 
+// Legend of the echarts plot: on a wide plot it stays on the left of the toolbox (right padding),
+// on a narrow one (phone) it goes on its own line under the toolbox
+function isNarrowChart(mainID) {
+    const element = document.getElementById(mainID);
+    return element != null && element.clientWidth > 0 && element.clientWidth < 700;
+}
+
+function echartsLegend(mainID, legendData) {
+    if (isNarrowChart(mainID)) {
+        return { type: 'scroll', data: legendData, top: 28, left: 0, right: 0, padding: [0, 0, 0, 0] };
+    }
+    return { type: 'scroll', data: legendData, padding: [0, 400, 400, 0] };
+}
+
+// Top of the plot area: under the legend line on a narrow plot, echarts default (60) otherwise
+function echartsGridTop(mainID) {
+    return isNarrowChart(mainID) ? 85 : 60;
+}
+
 // Handles the responsiveness of the echarts plot
 function resetEchartsPlot() {
     if (myChart != null && myChart != '' && myChart != undefined) {
@@ -13,6 +32,10 @@ function resetEchartsPlot() {
     }
 
     try {
+        if (option && option.legend) {
+            option.legend = echartsLegend(myChartMainID, option.legend.data);
+            option.grid.top = echartsGridTop(myChartMainID);
+        }
         // Initialize the echarts instance based on the prepared dom
         myChart = echarts.init(document.getElementById(myChartMainID));
 
@@ -404,6 +427,10 @@ function drawChart(JSONdata, mainID) {
     JSONgenerateData.forEach(element => element['xaxis'].forEach(e => xaxisData.push(e)));
     var yaxisData = []
     JSONgenerateData.forEach(element =>element['yaxis'].forEach(e => yaxisData.push(e)));
+    if (isNarrowChart(mainID)) {
+        // the 70px shift of the axis names pushes them out of a phone-sized plot
+        yaxisData.forEach(e => { e.nameTextStyle = { padding: [0, 0, 0, 0] }; });
+    }
 
     const checkDivAlert =  document.getElementById("divAlert");
     if (checkDivAlert!=null) {
@@ -457,13 +484,10 @@ function drawChart(JSONdata, mainID) {
             },
             padding: [0, 0, 0, 0]
         },
-        legend: {
-            type: 'scroll',
-            data: legendData,
-            padding: [0, 400, 400, 0]
-        },
+        legend: echartsLegend(mainID, legendData),
         grid: {
             containLabel: true,
+            top: echartsGridTop(mainID),
             width: "auto",
             heigth: "800px"
         },

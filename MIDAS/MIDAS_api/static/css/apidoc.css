@@ -2,3 +2,29 @@
     margin: 0;
     padding: 0;
 }
+
+/* Téléphones : Swagger UI réserve 110px + 15rem à la description, ce qui écrase le chemin
+   des routes (une lettre par ligne). Chemin sur toute la largeur, description dessous. */
+@media (max-width: 767.98px) {
+    .swagger-ui .opblock .opblock-summary {
+        flex-wrap: wrap;
+    }
+    .swagger-ui .opblock .opblock-summary-path-description-wrapper {
+        flex-wrap: wrap;
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    .swagger-ui .opblock .opblock-summary-path,
+    .swagger-ui .opblock .opblock-summary-path__deprecated {
+        max-width: 100% !important;
+        flex-shrink: 1;
+        word-break: break-all;
+    }
+    .swagger-ui .opblock .opblock-summary-description {
+        flex-basis: 100%;
+        padding-top: 0.25rem;
+    }
+    .swagger-ui .opblock-tag {
+        padding: 10px 0;
+    }
+}
