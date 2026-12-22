@@ -1,4 +1,8 @@
+from urllib.parse import urlencode
+
 from django import template
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 
 register = template.Library()
 @register.simple_tag
@@ -17,32 +21,23 @@ def split(value, key):
     """
     return value.split(key)
 
+FOLDER_LABELS = {'original': 'Données originelles', 'transformed': 'Données transformées'}
+
+
 @register.simple_tag
 def breadcrumb(path):
     """
-        Returns breadcrumb from given path
+        Returns breadcrumb from given path (noms échappés : ils viennent de l'adresse)
     """
-    str = ""
     if path == "":
-        str+= '<li class="breadcrumb-item">Données</li>'
-    else:
-        str+= '<li class="breadcrumb-item"><a href="/manage-data/">Données</a></li>'
-        path_arr = path.split("/")
-        for i in range(0,len(path_arr)):
-            str += '<li class="breadcrumb-item">'
-            path_name = path_arr[i]
-            if path_name == "original":
-                path_name = "Données originelles"
-            if path_name == "transformed":
-                path_name = "Données transformées"
-            if(i<len(path_arr)-1):
-                url = ""
-                for j in range(0,i+1):
-                    url += "?" if j == 0 else "&"
-                    url += f"path={path_arr[j]}"
-                str += f'<a href="/manage-data/{url}">'
-            str += f'{path_name}'
-            if(i<len(path_arr)-1):
-                str += '</a>'
-            str += '</li>'
-    return str
+        return mark_safe('<li class="breadcrumb-item">Données</li>')
+    items = [mark_safe('<li class="breadcrumb-item"><a href="/manage-data/">Données</a></li>')]
+    parts = path.split("/")
+    for i, part in enumerate(parts):
+        label = FOLDER_LABELS.get(part, part)
+        if i < len(parts) - 1:
+            url = '/manage-data/?' + urlencode([('path', p) for p in parts[:i + 1]])
+            items.append(format_html('<li class="breadcrumb-item"><a href="{}">{}</a></li>', url, label))
+        else:
+            items.append(format_html('<li class="breadcrumb-item">{}</li>', label))
+    return mark_safe(''.join(items))

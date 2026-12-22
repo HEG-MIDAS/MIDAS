@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+from urllib.parse import urlencode
 import mimetypes
 import django
 import datetime
@@ -327,57 +328,76 @@ def manage_token(request):
             context[message.extra_tags] = message
     return render(request, 'manage_token.html',context)
 
+DOWNLOADABLE_EXTENSIONS = (".csv", ".txt", ".zip")
+
+
+def media_subpath(parts):
+    """(chemin relatif, chemin absolu) sous MEDIA_ROOT à partir de segments venus de la requête.
+
+    None si un segment remonte (..), est caché (verrous et fichiers temporaires des collecteurs)
+    ou si le chemin réel sort de media/ (chemin absolu, lien symbolique).
+    """
+    root = os.path.realpath(settings.MEDIA_ROOT)
+    relative = []
+    for part in parts:
+        for piece in str(part).replace('\\', '/').split('/'):
+            if piece in ('', '.'):
+                continue
+            if piece.startswith('.') or '\x00' in piece:
+                return None
+            relative.append(piece)
+    full = os.path.realpath(join(root, *relative))
+    if os.path.commonpath([root, full]) != root:
+        return None
+    return '/'.join(relative), full
+
+
 @login_required
 def manage_data(request):
-    # Create path for media_path and create path redirect for url
-    path_redirect = ''
-    path = ''
-    for i, p in enumerate(request.GET.getlist('path')):
-        path = join(path, p)
-        if i==0:
-            path_redirect += '?path={}'.format(p)
-        else:
-            path_redirect += '&path={}'.format(p)
-
-    media_path = join(settings.MEDIA_ROOT, path)
     sources_input = Source.objects.all()
-    # Download file if request is passed in POST
+    # Téléchargement : filename est relatif à media/ (« transformed/Source/Station/2025_Station.csv »)
     if request.method == 'POST':
-        if request.POST.get('filename', '') != '':
-            file_path = join(media_path, request.POST.get('filename', ''))
-            data_file = open(file_path, 'rb')
-            return FileResponse(data_file)
-    else:
-        folder_tuples = []
-        # Iterate over each element of the media path and create tuple (name, True if file else False)
-        for e in listdir(media_path):
-            if not isfile(join(media_path, e)):
-                folder_tuples.append((e,False))
-            elif splitext(e)[1] in [".csv", ".txt",".zip"]:
-                folder_tuples.append((e,True))
+        filename = request.POST.get('filename', '')
+        target = media_subpath(request.GET.getlist('path') + [filename]) if filename else None
+        if target is None or not isfile(target[1]) or not target[1].endswith(DOWNLOADABLE_EXTENSIONS):
+            raise Http404
+        return FileResponse(open(target[1], 'rb'), as_attachment=True, filename=os.path.basename(target[1]))
 
-        # Filter the tuples by alphabetical order
-        folder_tuples.sort(key=lambda tup: tup[0])
+    # Navigation dans les dossiers de media/
+    target = media_subpath(request.GET.getlist('path'))
+    if target is None or not os.path.isdir(target[1]):
+        raise Http404
+    path, media_path = target
+    segments = path.split('/') if path else []
+    # lien d'un sous-dossier = path_redirect + nom du dossier (encodé dans le gabarit)
+    path_redirect = '?' + urlencode([('path', p) for p in segments] + [('path', '')])
 
-        # Create the path redirect
-        if request.GET.get('path', '') == '':
-            path_redirect += '?path='
-        else:
-            path_redirect += '&path='
+    folder_tuples = []
+    # Iterate over each element of the media path and create tuple (name, True if file else False)
+    for e in listdir(media_path):
+        if e.startswith('.'):
+            continue
+        if not isfile(join(media_path, e)):
+            folder_tuples.append((e, False))
+        elif e.endswith(DOWNLOADABLE_EXTENSIONS):
+            folder_tuples.append((e, True))
 
-        originFlavourText = 'Données transformées' if request.GET.get('origin', '') == 'transformed' else 'Données originelles'
-        form = DateSelection
-        context = {
-            'sources_input':sources_input,
-            'file': folder_tuples,
-            'origin': request.GET.get('origin', ''),
-            'origin_flavour': originFlavourText,
-            'source': request.GET.get('source', ''),
-            'path_redirect': path_redirect,
-            'path': path,
-            'form': form,
-        }
-        return render(request, 'manage_data.html', context)
+    # Filter the tuples by alphabetical order
+    folder_tuples.sort(key=lambda tup: tup[0])
+
+    originFlavourText = 'Données transformées' if request.GET.get('origin', '') == 'transformed' else 'Données originelles'
+    form = DateSelection
+    context = {
+        'sources_input': sources_input,
+        'file': folder_tuples,
+        'origin': request.GET.get('origin', ''),
+        'origin_flavour': originFlavourText,
+        'source': request.GET.get('source', ''),
+        'path_redirect': path_redirect,
+        'path': path,
+        'form': form,
+    }
+    return render(request, 'manage_data.html', context)
 
 
 @user_passes_test(lambda u: u.is_superuser)
