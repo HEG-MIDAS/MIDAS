@@ -1,6 +1,5 @@
 import json
 import os
-import warnings
 import mimetypes
 import django
 import datetime
@@ -23,6 +22,7 @@ from MIDAS_api.views import *
 from rest_framework.request import Request
 from django.contrib import messages
 from . import update_db
+from .source_status import source_name, is_available
 import time
 from django.contrib.gis.geoip2 import GeoIP2
 import decimal
@@ -238,31 +238,11 @@ def statut(request):
     return render(request, 'statut.html', context)
 
 def statut_badge(request, source):
-    # Climacity : API du tableau de bord public Grafana (l'ancien export Axis n'existe plus).
-    # Son certificat TLS ne correspond pas au nom (12.2026) : pas de verification pour ce test.
-    dic = {
-        'SABRA': ('https://www.ropag-data.ch/gechairmo/i_extr.php', True),
-        'ClimaCity': ('https://www.climacity.org/api/public/dashboards/f10b921888664b1a92a62d95efc7e7b7', False),
-    }
-    for k in dic:
-        if(source.lower() in k.lower()):
-            url, verify = dic[k]
-            context = {'source':k}
-            try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter('ignore')  # InsecureRequestWarning a chaque appel sinon
-                    resp = requests.get(url, timeout=10, verify=verify)
-                if resp.status_code == 200:
-                    context['msg'] = 'ok'
-                else:
-                    context['msg'] = 'error'
-                return render(request, 'includes/statut_badge.html', context, 'image/svg+xml')
-            except:
-                context['msg'] = 'error'
-                return render(request, 'includes/statut_badge.html', context, 'image/svg+xml')
-
-    else:
+    name = source_name(source)
+    if name is None:
         raise Http404
+    context = {'source': name, 'msg': 'ok' if is_available(name) else 'error'}
+    return render(request, 'includes/statut_badge.html', context, 'image/svg+xml')
 
 @login_required
 @require_http_methods(["POST"])
