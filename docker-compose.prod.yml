@@ -1,3 +1,5 @@
+# Exemple de deploiement (la prod gexplore.ch a son propre fichier, stack « midas » de Portainer,
+# avec Traefik, nginx pour /static/ et la base SQLite montee depuis l'hote).
 services:
   midas:
     image: ghcr.io/heg-midas/midas:master
@@ -7,10 +9,22 @@ services:
       - backup:/app/backup
     ports:
       - "8000:8000"
-    environment:
-      - admin_username=admin
-      - admin_password=pw
-      - admin_email=midas@midas.ch
+    environment: &midas-env
+      admin_username: admin
+      admin_password: pw
+      admin_email: midas@midas.ch
+      # identifiants de l'API VHG (vhg.ch), necessaires au collecteur
+      env_username_VHG: ""
+      env_encrypted_password_VHG: ""
+
+  # Recolte planifiee (docker/crontab) : meme image, memes donnees, sans serveur web
+  collector:
+    image: ghcr.io/heg-midas/midas:master
+    restart: unless-stopped
+    command: ["supercronic", "-passthrough-logs", "/app/docker/crontab"]
+    volumes:
+      - media:/app/media
+    environment: *midas-env
 
 volumes:
   media:

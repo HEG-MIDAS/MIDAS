@@ -1,352 +1,275 @@
-#!/usr/bin/env python
-#title           :climacity.py
-#description     :Request data to climacity and update existing data on server or add a log if cannot download data
-#author          :David Nogueiras Blanco & Amir Alwash
-#date            :04 May 2022
-#version         :0.1.0
-#usage           :python3 climacity.py -h
-#notes           :none
-#python_version  :3.9.2
+#!/usr/bin/env python3
+"""Collecteur Climacity : station Prairie de l'HEPIA (Genève).
 
-from ctypes import Array
-import threading
-from urllib import request, response
-import requests
-import time
-import datetime
-from dateutil.relativedelta import relativedelta
-import re
-import os
+Depuis 2025, climacity.org n'est plus l'application « Axis » (export CSV par période) mais un
+Grafana qui publie un tableau de bord public. Ce collecteur lit les panneaux de ce tableau de bord
+par l'API publique de Grafana, calcule les moyennes horaires et les fusionne dans les fichiers de
+MIDAS :
+
+- media/transformed/Climacity/Prairie/<année>_Prairie.csv : valeurs horaires (heure UTC, colonne gmt),
+  mêmes colonnes et mêmes règles que l'ancien collecteur ;
+- media/original/Climacity/Prairie/<année>_climacity_grafana_original.csv : valeurs brutes reçues.
+
+Limite de la source : le tableau de bord public n'accepte pas de période ; il renvoie toujours
+les 48 dernières heures (pas de 1 ou 10 minutes). Le collecteur doit donc tourner au moins une
+fois par jour (voir docker/crontab), et les périodes plus anciennes ne peuvent pas être récupérées
+par ce moyen. Absents du nouveau tableau de bord : visibilité (Dvis_Avg), PM2.5 et PM10 (colonnes
+laissées vides). La hauteur et l'azimut du soleil (hc, az, radians) et l'heure solaire (tsv) sont
+calculés.
+
+Usage : python3 climacity.py [-s AAAA-MM-JJ] [-e AAAA-MM-JJ]
+Les dates (UTC) limitent les heures écrites ; sans dates, toutes les heures complètes reçues.
+"""
+import datetime as dt
 import getopt
+import math
+import os
 import sys
-import numpy as np
+import tempfile
+import warnings
+
+import requests
 from merge_csv_by_date_package import merge_csv_by_date
-from pathlib import Path
-import pytz
-import shutil
-import random
 
-# Set timezone
-local = pytz.timezone('Europe/Zurich')
+BASE_URL = os.environ.get('CLIMACITY_URL', 'https://www.climacity.org')
+DASHBOARD_TOKEN = os.environ.get('CLIMACITY_PUBLIC_DASHBOARD', 'f10b921888664b1a92a62d95efc7e7b7')
 
-__location__ = os.path.realpath(
-    os.path.join(os.getcwd(), os.path.dirname(__file__)))
+LATITUDE, LONGITUDE = 46.20931, 6.13563  # station Prairie (stations_coordinates.csv)
+
+__location__ = os.path.realpath(os.path.join(os.getcwd(), os.path.dirname(__file__)))
+PATH_ORIGINAL = os.path.join(__location__, '..', 'media', 'original', 'Climacity', 'Prairie')
+PATH_TRANSFORMED = os.path.join(__location__, '..', 'media', 'transformed', 'Climacity', 'Prairie')
+
+DATE_FORMAT = '%Y-%m-%d %H:%M:%S'
+
+# (panneau Grafana, requête, champ Grafana) -> colonne MIDAS, agrégation horaire.
+# Pour Prec_Tot : le panneau 7 donne la pluie de chaque minute ; le panneau 8 donne un cumul
+# glissant sur 1 h, à ne pas utiliser ici.
+SERIES = [
+    (10, 'A', 'Gh_Avg', 'Gh_Avg', 'mean'),
+    (10, 'A', 'Dh_Avg', 'Dh_Avg', 'mean'),
+    (5, 'A', 'Tamb_Avg', 'Tamb_Avg', 'mean'),
+    (9, 'A', 'HRel_Avg', 'HRamb_Avg', 'mean'),
+    (7, 'A', 'Prec_Tot', 'Prec_Tot', 'sum'),
+    (11, 'B', 'Vv_Avg', 'Vv_Avg', 'mean'),
+    (11, 'A', 'Vv_Max', 'Vv_Max', 'max'),
+    (11, 'A', 'meanDv', 'Dv_Avg', 'direction'),
+    (8, 'A', 'Baro_Avg', 'Pa_Avg', 'mean'),
+]
+
+# Colonnes du fichier transformé, dans l'ordre historique (une * marque les valeurs moyennées).
+COLUMNS = ['Gh_Avg', 'Dh_Avg', 'Tamb_Avg', 'HRamb_Avg', 'Prec_Tot', 'Vv_Avg', 'Vv_Max', 'Dv_Avg',
+           'Pa_Avg', 'Dvis_Avg', 'PM2.5', 'PM10', 'hc', 'az', 'tsv']
+
+DESCRIPTIONS = {
+    'gmt': 'Greenwich Mean Time',
+    'Gh_Avg': 'Global Horizontal Solar Irradiation [W/m²]',
+    'Dh_Avg': 'Rayonnement solaire diffus horizontal corrigé [W/m²]',
+    'Tamb_Avg': 'Température ambiante [°C]',
+    'HRamb_Avg': 'Humidité relative [%]',
+    'Prec_Tot': 'Précipitations [mm/h]',
+    'Vv_Avg': 'Vitesse moyenne du vent [m/s]',
+    'Vv_Max': 'Vitesse du vent maximum (rafales) [m/s]',
+    'Dv_Avg': 'Direction du vent [0°=N, 90°=E 180°=S 270°=W]',
+    'Pa_Avg': 'Pression atmosphérique QFF [hPa]',
+}
 
 
-def add_logs(start_date: datetime.datetime, end_date: datetime.datetime, __location__: str) -> None:
-    """Add a log line to a log file in the directory. The log line is only composed of the date
+_verify_tls = True
 
+
+def post_query(panel_id: int) -> dict:
+    """Interroge un panneau du tableau de bord public.
+
+    Le certificat de www.climacity.org ne correspond pas au nom (décembre 2026) : en cas d'erreur
+    TLS, la requête est refaite sans vérification (données publiques en lecture seule).
     """
-    with open("{}/../logs/Climacity.txt".format(__location__), "a") as file:
-        file.write("-s {} -e {}\n".format(start_date, end_date))
+    global _verify_tls
+    url = '{}/api/public/dashboards/{}/panels/{}/query'.format(BASE_URL, DASHBOARD_TOKEN, panel_id)
+    body = {'intervalMs': 60000, 'maxDataPoints': 5000}
+    try:
+        if not _verify_tls:
+            raise requests.exceptions.SSLError()
+        r = requests.post(url, json=body, timeout=60)
+    except requests.exceptions.SSLError:
+        if _verify_tls:
+            print('Certificat TLS de climacity.org invalide : requêtes faites sans vérification')
+            _verify_tls = False
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            r = requests.post(url, json=body, timeout=60, verify=False)
+    r.raise_for_status()
+    return r.json()
 
 
-def extract_relevant_data(r: requests.Request) -> Array:
-    """Extract relevant data from the result of the request. More or less, it will skip the comments on top of the csv file
-    and only take into count the header and the data
+def fetch_series() -> dict:
+    """Renvoie {colonne MIDAS: {datetime UTC: valeur}} pour toutes les séries de SERIES."""
+    responses = {}
+    series = {}
+    for panel_id, ref_id, field, column, _ in SERIES:
+        if panel_id not in responses:
+            responses[panel_id] = post_query(panel_id)
+        result = responses[panel_id].get('results', {}).get(ref_id, {})
+        if result.get('error'):
+            raise RuntimeError('panneau {} {} : {}'.format(panel_id, ref_id, result['error']))
+        found = False
+        for frame in result.get('frames', []):
+            names = [f['name'] for f in frame['schema']['fields']]
+            if field in names and frame['data']['values']:
+                times = frame['data']['values'][0]
+                values = frame['data']['values'][names.index(field)]
+                series[column] = {
+                    dt.datetime.fromtimestamp(t // 1000, dt.timezone.utc).replace(tzinfo=None): v
+                    for t, v in zip(times, values) if v is not None
+                }
+                found = True
+        if not found:
+            raise RuntimeError('champ {} absent du panneau {} (tableau de bord modifié ?)'.format(field, panel_id))
+    return series
 
-    Parameters
-    ----------
-    r : requests.Request
-        result of the request previously done
-    
-    Returns
-    -------
-    Array
-        an array containing all the relevant data that has been extracted from the lines of the requested data
+
+def solar_position(moment: dt.datetime) -> tuple:
+    """Hauteur et azimut du soleil (radians, azimut depuis le nord) et heure solaire moyenne (h).
+
+    Formule de la NOAA (année fractionnaire). Les anciennes données Axis donnaient les mêmes
+    grandeurs, à environ 1° près.
     """
-    header_beggining = False
-    data_beggining = False
-    array_data = []
-    for line in r.iter_lines():
-        # Get the data
-        if data_beggining:
-            infos_line = line.decode().split(',')
-            # print(infos_line)
-            # if infos_line[1] != '':
-            array_data.append(line.decode())
-        # Get the data of the header
-        elif header_beggining:
-            data_beggining = True
-            infos_line = line.decode().split(',')
-            array_data.append(infos_line)
-        # Find line of separation composed of "-" between comments and data with header
-        elif re.match("^-+-$", line.decode()):
-            header_beggining = True
-
-    return array_data
+    hour = moment.hour + moment.minute / 60 + moment.second / 3600
+    g = 2 * math.pi / 365 * (moment.timetuple().tm_yday - 1 + (hour - 12) / 24)
+    eqt = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g)
+                    - 0.014615 * math.cos(2 * g) - 0.040849 * math.sin(2 * g))
+    decl = (0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g) - 0.006758 * math.cos(2 * g)
+            + 0.000907 * math.sin(2 * g) - 0.002697 * math.cos(3 * g) + 0.00148 * math.sin(3 * g))
+    hour_angle = math.radians((hour * 60 + eqt + 4 * LONGITUDE) / 4 - 180)
+    lat = math.radians(LATITUDE)
+    cos_zenith = math.sin(lat) * math.sin(decl) + math.cos(lat) * math.cos(decl) * math.cos(hour_angle)
+    hc = math.pi / 2 - math.acos(max(-1.0, min(1.0, cos_zenith)))
+    az = math.atan2(math.sin(hour_angle),
+                    math.cos(hour_angle) * math.sin(lat) - math.tan(decl) * math.cos(lat)) + math.pi
+    tsv = (hour + LONGITUDE / 15) % 24
+    return hc, az, tsv
 
 
-def process_data(array_data: Array) -> Array:
-    """Process the data passed in argument by doing a mean for every hour
-
-    Parameters
-    ----------
-    array_data : Array
-        data to be processed with the header as first element of the array
-    
-    Returns
-    -------
-    Array
-        an array containing all the relevant data that has been extracted from the lines of the requested data
-    """
-    array_processed_data = []
-    index_to_find_max = array_data[0][2:].index("Vv_Max")
-    del array_data[0][1]
-    header_to_edit = {
-        'PM25': 'PM2.5',
-        'CS125_Vis': 'Dvis_Avg',
-        'Baro': 'Pa_Avg',
-    }
-    array_processed_data.append([header_to_edit[h]+'*' if h in header_to_edit.keys() else h+'*' for h in array_data[0]])
-    array_hour_data = []
-    hour_working = datetime.datetime.now()
-    hour_working_until = datetime.datetime.now()
-    time_set = False
-    for i in range(1, len(array_data)):
-        line_data = array_data[i].split(',')
-        # Check if the line of data is still in the same range of hour or that the data ended
-        if datetime.datetime.strptime(line_data[0], '%Y-%m-%d %H:%M:%S') >= hour_working_until or i >= len(array_data)-1:
-            #print(i >= len(array_data)-1)
-            # Ignore the firsts two values (that are dates) and cast the other ones into floats
-            # when possible, if not into np.nan
-            casted_data = np.array([[float(k) if k != '' else np.nan for k in j[2:]] for j in array_hour_data])
-            # Create a new array with mean values that starts by the hour at Geneva local time
-            array_mean_full = [str(hour_working)]
-            #print(hour_gap)
-            #print(datetime.timedelta(hours=hour_gap))
-            #print(hour_working+datetime.timedelta(hours=hour_gap))
-            #print(array_mean_full)
-            # Do the mean over all the columns of the data casted before, if there is no value for a column
-            # an empty string is added
-            data_mean = [str(j) if not np.isnan(j) else '' for j in np.nanmean(casted_data, axis=0)]
-            # Sum the values of the rain drop of every minute for 1 hour
-            data_mean[4] = str(np.nansum(casted_data[:,4], axis=0))
-
-            # Take the value max of the index that correspond to a header where the value max is used
-            vv_max = (np.nanmax(casted_data[:, index_to_find_max]))
-            data_mean[index_to_find_max] = str(np.where(np.isnan(vv_max), '', vv_max))
-
-            if data_mean[2] != '' and float(data_mean[2]) > 50.:
-                for j in range(len(data_mean)):
-                    data_mean[j] = ''
-
-            if data_mean[4] != '' and float(data_mean[4]) > 150.:
-                data_mean[4] = ''
-
-            array_processed_data.append(array_mean_full + data_mean)
-            array_hour_data = []
-            time_set = False
-
-        # Beginning of a new hour range
-        if not time_set:
-            # Date with hour of the start of the new hour range
-            hour_working = datetime.datetime.strptime(line_data[0], '%Y-%m-%d %H:%M:%S')
-            # Cast local hour to UTC to get the hour gap that can be different in summer or winter
-            # print((datetime.datetime.strptime(line_data[1], '%Y-%m-%d %H:%M:%S')-hour_working).seconds / 3600)
-            # print(hour_gap)
-            # print(hour_working)
-            # End of the new hour range
-            hour_working_until = (hour_working+datetime.timedelta(hours=1)).replace(microsecond=0, second=0, minute=0)
-            #print(hour_working_until)
-            time_set = True
-        array_hour_data.append(line_data)
-        
-    return array_processed_data
+def aggregate(values: list, method: str):
+    if not values:
+        return None
+    if method == 'sum':
+        return sum(values)
+    if method == 'max':
+        return max(values)
+    if method == 'direction':
+        # moyenne vectorielle : 350° et 10° donnent 0°, pas 180°
+        x = sum(math.cos(math.radians(v)) for v in values)
+        y = sum(math.sin(math.radians(v)) for v in values)
+        return math.degrees(math.atan2(y, x)) % 360
+    return sum(values) / len(values)
 
 
-def edit_original_header(path_original_data_file: str, path_tmp_file: str) -> None:
-    header_original = ''
-    with open(path_original_data_file, "r") as file:
-        header_original = file.readline()
-
-    header_original_splitted = header_original.split()
-
-    header_tmp = ''
-    with open(path_tmp_file, "r") as file:
-        header_tmp = file.readline()
-
-    header_tmp_splitted = header_tmp.split()
-
-    if datetime.datetime.strptime(header_original_splitted[5],'%Y-%m-%d').date() > datetime.datetime.strptime(header_tmp_splitted[5],'%Y-%m-%d').date():
-        header_original_splitted[5] = header_tmp_splitted[5]
-        header_original_splitted[8] = header_tmp_splitted[8]
-    if datetime.datetime.strptime(header_original_splitted[10],'%Y-%m-%d').date() < datetime.datetime.strptime(header_tmp_splitted[10],'%Y-%m-%d').date():
-        header_original_splitted[10] = header_tmp_splitted[10]
-        header_original_splitted[13] = header_tmp_splitted[13]
-
-    header_to_write = ' '.join(header_original_splitted) + '\n'
-
-    lines = []
-    with open(path_original_data_file, "r") as file:
-        for line in file:
-            lines.append(line)
-
-    lines[0] = header_to_write
-
-    with open(path_original_data_file, "w") as file:
-        for line in lines:
-            file.write(line)
+def fmt(value) -> str:
+    return '' if value is None else repr(round(float(value), 6))
 
 
-def write_array_in_tmp_file(array_data: Array, path_tmp_file: str) -> None:
-    """Write the data contained in an array into a file which has a given path
-
-    Parameters
-    ----------
-    array_data : Array
-        data to be written in the file
-    path_tmp_file : str
-        path to the file where the data will be written
-    """
-    f = open(path_tmp_file, 'w')
-    for line in array_data:
-        f.write("{}\n".format(','.join(line)))
-    f.close()
-
-
-def write_request_in_tmp_file(r: requests.Request, path_tmp_file: str) -> None:
-    """Write the data contained in the result of a request into a file which has a given path
-
-    Parameters
-    ----------
-    r : request.Request
-        result of the request to be written in the file
-    path_tmp_file : str
-        path to the file where the data will be written
-    """
-    f = open(path_tmp_file, 'w')
-    for line in r.iter_lines():
-        f.write("{}\n".format(line.decode()))
-    f.close()
+def hourly_rows(series: dict, start: dt.datetime = None, end: dt.datetime = None) -> list:
+    """Lignes horaires [heure, valeurs...] pour les heures entièrement couvertes par les données."""
+    first = max(min(s) for s in series.values() if s)
+    last = min(max(s) for s in series.values() if s)
+    # première heure entière après le début des données ; dernière heure close avant la fin
+    hour = first.replace(minute=0, second=0, microsecond=0)
+    if hour < first:
+        hour += dt.timedelta(hours=1)
+    stop = last.replace(minute=0, second=0, microsecond=0)
+    methods = {column: method for _, _, _, column, method in SERIES}
+    rows = []
+    while hour < stop:
+        if (start is None or hour >= start) and (end is None or hour <= end):
+            following = hour + dt.timedelta(hours=1)
+            values = {column: aggregate([v for t, v in s.items() if hour <= t < following], methods[column])
+                      for column, s in series.items()}
+            # mêmes garde-fous que l'ancien collecteur
+            if values.get('Tamb_Avg') is not None and values['Tamb_Avg'] > 50:
+                values = {}
+            if values.get('Prec_Tot') is not None and values['Prec_Tot'] > 150:
+                values['Prec_Tot'] = None
+            sun = [solar_position(hour + dt.timedelta(minutes=m)) for m in range(60)]
+            for i, column in enumerate(('hc', 'az', 'tsv')):
+                values[column] = sum(s[i] for s in sun) / 60
+            rows.append([hour.strftime(DATE_FORMAT)] + [fmt(values.get(c)) for c in COLUMNS])
+        hour += dt.timedelta(hours=1)
+    return rows
 
 
-class myThread (threading.Thread):
-    def __init__(self, start_date, tmp_end_date, url, path_tmp, tmp_filename, path_original_data, year_working_on, original_data_filename, path_transformed_data, transformed_data_filename):
-        threading.Thread.__init__(self)
-        self.start_date = start_date
-        self.tmp_end_date = tmp_end_date
-        self.url = url
-        self.path_tmp = path_tmp
-        self.tmp_filename = tmp_filename
-        self.path_original_data = path_original_data
-        self.year_working_on = year_working_on
-        self.original_data_filename = original_data_filename
-        self.path_original_data = path_original_data
-        self.path_transformed_data = path_transformed_data
-        self.transformed_data_filename = transformed_data_filename
+def raw_rows(series: dict) -> list:
+    columns = [column for _, _, _, column, _ in SERIES]
+    moments = sorted(set().union(*(s.keys() for s in series.values())))
+    return columns, [[m.strftime(DATE_FORMAT)] + [fmt(series[c].get(m)) for c in columns] for m in moments]
 
-    def run(self):
-        print("--------------- Requesting data Climacity : from {} to {} ---------------".format(self.start_date, self.tmp_end_date))
 
-        # Request data to download
-        #start_time = time.time()
-        r = None
+def merge_by_year(rows: list, header: list, folder: str, filename: str, preamble: list = ()) -> None:
+    """Fusionne les lignes dans un fichier par année (<année>_<filename>)."""
+    os.makedirs(folder, exist_ok=True)
+    years = sorted({row[0][:4] for row in rows})
+    for year in years:
+        target = os.path.join(folder, '{}_{}'.format(year, filename))
+        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8') as tmp:
+            for line in preamble:
+                tmp.write(line + '\n')
+            tmp.write(','.join(header) + '\n')
+            for row in rows:
+                if row[0].startswith(year):
+                    tmp.write(','.join(row) + '\n')
         try:
-            r = requests.get(self.url)
-        except:
-            sys.exit(2)
-        #print(time.time()-start_time)
-        if r.ok:
-            start_time = time.time()
-            # Create a temporary file containing the data requested to climacity (original data)
-            write_request_in_tmp_file(r, self.path_tmp + self.year_working_on + "_" + self.tmp_filename)
-            # Merge temporary file with the file containing all the original data
-            print("--------------- Merging new data --------------")
-            merge_csv_by_date.merge_csv_by_date(self.path_original_data + self.year_working_on + '_' + self.original_data_filename, self.path_tmp + self.year_working_on + "_" + self.tmp_filename, '%Y-%m-%d %H:%M:%S')
-            if Path(self.path_original_data + self.year_working_on + '_' + self.original_data_filename).is_file():
-                edit_original_header(self.path_original_data + self.year_working_on + '_' + self.original_data_filename, self.path_tmp + self.year_working_on + "_" + self.tmp_filename)
-            # Remove the temporary file created
-            os.remove(self.path_tmp + self.year_working_on + "_" + self.tmp_filename)
+            merge_csv_by_date.merge_csv_by_date(target, tmp.name, DATE_FORMAT)
+        finally:
+            os.remove(tmp.name)
+        print('Écrit {}'.format(target))
 
-            print("--------------- Processing data ---------------")
 
-            array_data = extract_relevant_data(r)
-            array_data = process_data(array_data)
-            write_array_in_tmp_file(array_data, self.path_tmp + self.year_working_on + "_" + self.tmp_filename)
-
-            print("--------------- Merging processed data ---------------")
-            merge_csv_by_date.merge_csv_by_date(self.path_transformed_data + self.year_working_on + '_' + self.transformed_data_filename, self.path_tmp + self.year_working_on + "_" + self.tmp_filename, '%Y-%m-%d %H:%M:%S')
-            os.remove(self.path_tmp + self.year_working_on + "_" + self.tmp_filename)
-            print(time.time()-start_time)
-
-        else:
-            print("--------------- Error at request adding logs --------------")
-            add_logs(self.start_date, self.tmp_end_date, __location__)
-            sys.exit(3)
-
-        print("--------------- Requesting data Climacity from {} to {} ended ---------------".format(self.start_date, self.tmp_end_date))
+def parse_args(argv: list) -> tuple:
+    start = end = None
+    try:
+        opts, _ = getopt.getopt(argv, 'hs:e:', ['start_date=', 'end_date='])
+    except getopt.GetoptError:
+        print('climacity.py [-s <start_date>] [-e <end_date>]')
+        sys.exit(2)
+    for opt, arg in opts:
+        if opt == '-h':
+            print(__doc__)
+            sys.exit()
+        elif opt in ('-s', '--start_date'):
+            start = dt.datetime.strptime(arg, '%Y-%m-%d')
+        elif opt in ('-e', '--end_date'):
+            end = dt.datetime.strptime(arg, '%Y-%m-%d').replace(hour=23)
+    if start and end and start > end:
+        print('The end date is inferior to the start date !')
+        sys.exit(1)
+    return start, end
 
 
 def main() -> None:
-    
-    # Deal with arguments
-    # Get arguments
-    argv = sys.argv[1:]
+    start, end = parse_args(sys.argv[1:])
+    print('--------------- Climacity (Grafana public) : {} ---------------'.format(
+        dt.datetime.now(dt.timezone.utc).strftime(DATE_FORMAT)))
+    series = fetch_series()
+    window = (max(min(s) for s in series.values() if s), min(max(s) for s in series.values() if s))
+    print('Données reçues de {} à {} (UTC)'.format(*(m.strftime(DATE_FORMAT) for m in window)))
+    if start and start < window[0] - dt.timedelta(hours=1):
+        print('Attention : la source ne fournit que les 48 dernières heures, '
+              'la période demandée avant {} ne peut pas être récupérée'.format(window[0].strftime(DATE_FORMAT)))
 
-    start_date =  datetime.datetime.now().date()
-    end_date = datetime.datetime.now().date()
-    # Check arguments
-    try:
-      opts, _ = getopt.getopt(argv,"hs:e:",["start_date=","end_date="])
-    except getopt.GetoptError:
-      print('climacity.py -s <start_date> -e <end_date>')
-      sys.exit(2)
-    for opt, arg in opts:
-      if opt == '-h':
-         print('climacity.py -s <start_date> -e <end_date>')
-         sys.exit()
-      elif opt in ("-s", "--start_date"):
-         start_date = datetime.datetime.strptime(arg,'%Y-%m-%d').date()
-      elif opt in ("-e", "--end_date"):
-         end_date = datetime.datetime.strptime(arg,'%Y-%m-%d').date()
+    rows = hourly_rows(series, start, end)
+    if not rows:
+        print('Aucune heure complète dans la période demandée')
+        return
+    merge_by_year(rows, ['gmt*'] + [c + '*' for c in COLUMNS], PATH_TRANSFORMED, 'Prairie.csv')
 
-    if(start_date > end_date):
-        print('The end date is inferior to the start date !')
-        sys.exit(1)
+    columns, raw = raw_rows(series)
+    raw = [r for r in raw if (start is None or r[0] >= start.strftime(DATE_FORMAT))]
+    preamble = ['HEPIA/leea Données météo Prairie, tableau de bord public Grafana {}'.format(BASE_URL), '']
+    preamble += ['{:<12}{}'.format(c, DESCRIPTIONS.get(c, '')) for c in ['gmt'] + columns]
+    preamble += ['', '-' * 80]
+    merge_by_year(raw, ['gmt'] + columns, PATH_ORIGINAL, 'climacity_grafana_original.csv', preamble)
+    print('--------------- Climacity : {} heures de {} à {} ---------------'.format(len(rows), rows[0][0], rows[-1][0]))
 
-    start_date = start_date.strftime('%Y-%m-%d')
-    end_date = end_date.strftime('%Y-%m-%d')
-
-    path_tmp = '{}/'.format(__location__)
-    tmp_filename = 'tmp_data_request.csv'
-    path_original_data = '{}/../media/original/Climacity/Prairie/'.format(__location__)
-    original_data_filename = 'climacity_original_merged.csv'
-
-    path_transformed_data = '{}/../media/transformed/Climacity/Prairie/'.format(__location__)
-    transformed_data_filename = 'Prairie.csv'
-
-    today = time.strftime("%Y-%m-%d %H:%M:%S")
-    # Indicates the interval of years for a request
-    gap_years = 1
-
-    print("--------------- Starting requests to Climacity : {} ---------------".format(today))
-
-    thread_array = []
-    # Iterates until it reaches the end_date
-    while start_date <= end_date:
-        # tmp_end_date = datetime.datetime.strftime(datetime.datetime.strptime(start_date, '%Y-%m-%d').date() + relativedelta(years=gap_years), '%Y-%m-%d')
-        year_working_on = str(datetime.datetime.strptime(start_date, '%Y-%m-%d').year)
-        tmp_end_date = year_working_on + "-12-31"
-        if tmp_end_date > end_date:
-            tmp_end_date = end_date
-
-        url = """http://www.climacity.org/Axis/a_data_export.gwt?fdate={}&tdate={}&h_loc=on&""" \
-            """h_Tsv=on&h_Gh_Avg=on&h_Dh_Avg=on&h_Tamb_Avg=on&h_HRamb_Avg=on&h_Prec_Tot=on&h_Vv_Avg=on&h_Vv_Avg=on&""" \
-            """h_Vv_Max=on&h_Dv_Avg=on&h_Baro=on&h_CS125_Vis=on&h_PM25=on&h_PM10=on&h_Hc=on&h_Az=on""".format(start_date, tmp_end_date)
-
-        thread = myThread(start_date, tmp_end_date, url, path_tmp, tmp_filename, path_original_data, year_working_on, original_data_filename, path_transformed_data, transformed_data_filename)
-        thread_array.append(thread)
-        time_2_sleep = random.uniform(0.9, 5)
-        time.sleep(time_2_sleep)
-        thread.start()
-
-        start_date = datetime.datetime.strftime(datetime.datetime.strptime(tmp_end_date, '%Y-%m-%d') + datetime.timedelta(days=1), '%Y-%m-%d')
-
-    for thread in thread_array:
-        thread.join()
-
-    print("--------------- Ending requests to Climacity : {} ---------------".format(today))
 
 if __name__ == '__main__':
     main()

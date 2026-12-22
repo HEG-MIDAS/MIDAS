@@ -1,7 +1,10 @@
 # Image de production MIDAS / GExplore : application Django + scrapers (Climacity, SABRA, VHG)
+# Le meme image sert deux services : l'application web (CMD par defaut) et la recolte planifiee
+# (« collector » : supercronic /app/docker/crontab, voir docker-compose.prod.yml).
 FROM python:3.13-slim-bookworm
 
 ARG GECKODRIVER_VERSION=0.37.1
+ARG SUPERCRONIC_VERSION=v0.2.52
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -19,6 +22,17 @@ RUN case "$(dpkg --print-architecture)" in \
     && curl -fsSL "https://github.com/mozilla/geckodriver/releases/download/v${GECKODRIVER_VERSION}/geckodriver-v${GECKODRIVER_VERSION}-${GD_ARCH}.tar.gz" \
        | tar -xz -C /usr/local/bin \
     && chmod +x /usr/local/bin/geckodriver
+
+# supercronic : cron pour conteneur (sortie des taches dans les logs Docker, pas de demon systeme)
+RUN case "$(dpkg --print-architecture)" in \
+         amd64) SC_ARCH=amd64; SC_SHA256=e618162b8c48b42027460defcfebf68349011c99c65e263a9965623a035be48f ;; \
+         arm64) SC_ARCH=arm64; SC_SHA256=24b5a952bd025cb4d49f900b9c68e3d7c525e155296b08457cb9bc6514be2a1d ;; \
+         *) echo "Architecture non geree pour supercronic" && exit 1 ;; \
+       esac \
+    && curl -fsSL -o /usr/local/bin/supercronic \
+       "https://github.com/aptible/supercronic/releases/download/${SUPERCRONIC_VERSION}/supercronic-linux-${SC_ARCH}" \
+    && echo "${SC_SHA256}  /usr/local/bin/supercronic" | sha256sum -c - \
+    && chmod +x /usr/local/bin/supercronic
 
 # Node.js + Google Closure Compiler (filtre JS de django-compressor), installes au build : plus de nvm/npm au demarrage
 COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
@@ -49,8 +63,8 @@ COPY static /app/static
 COPY media /app/media
 ## DB Update Default value
 COPY sources.csv stations_coordinates.csv /app/
-## Scheduled scripts (sources.py : recolte quotidienne ; zip-folder.sh : archives)
-COPY sources.py zip-folder.sh /app/
+## Taches planifiees (docker/crontab) : collect.py (recolte avec rattrapage) ; zip-folder.sh : archives
+COPY collect.py zip-folder.sh /app/
 
 # Env variables
 ARG DJANGO_SETTINGS_MODULE=MIDAS.settings.prod
