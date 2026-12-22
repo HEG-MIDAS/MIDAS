@@ -1,5 +1,6 @@
 import json
 import os
+import warnings
 import mimetypes
 import django
 import datetime
@@ -237,13 +238,20 @@ def statut(request):
     return render(request, 'statut.html', context)
 
 def statut_badge(request, source):
-    dic = {'SABRA':'https://www.ropag-data.ch/gechairmo/i_extr.php','ClimaCity':'http://www.climacity.org/Axis/'}
+    # Climacity : API du tableau de bord public Grafana (l'ancien export Axis n'existe plus).
+    # Son certificat TLS ne correspond pas au nom (12.2026) : pas de verification pour ce test.
+    dic = {
+        'SABRA': ('https://www.ropag-data.ch/gechairmo/i_extr.php', True),
+        'ClimaCity': ('https://www.climacity.org/api/public/dashboards/f10b921888664b1a92a62d95efc7e7b7', False),
+    }
     for k in dic:
         if(source.lower() in k.lower()):
-            url = dic[k]
+            url, verify = dic[k]
             context = {'source':k}
             try:
-                resp = requests.get(url)
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore')  # InsecureRequestWarning a chaque appel sinon
+                    resp = requests.get(url, timeout=10, verify=verify)
                 if resp.status_code == 200:
                     context['msg'] = 'ok'
                 else:

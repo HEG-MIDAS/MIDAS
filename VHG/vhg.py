@@ -384,10 +384,15 @@ def main() -> None:
 
 
 if __name__ == '__main__':
+    if not username or not encrypted_password:
+        print("Identifiants VHG absents (variables env_username_VHG et env_encrypted_password_VHG)")
+        sys.exit(2)
     if check_access():
         main()
     else:
-        print("Permission denied")
+        # compte refuse par vhg.ch (cas de guest_hes depuis septembre 2024) : code non nul pour collect.py
+        print("Permission denied : accès refusé par vhg.ch pour le compte {}".format(username))
+        sys.exit(3)
 
 
 # challenge_txt = str(int(time.time()))

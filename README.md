@@ -20,7 +20,19 @@ Concernant la base de données, nous avons opté pour SQLite pour sa rapidité, 
 
 ## Données
 
-Les données disponibles sur [https://www.gexplore.ch/](https://www.gexplore.ch/) sont extraites de la station de mesures de l'HEPIA ([Climacity](http://www.climacity.org/Axis/)), des stations de mesure du Service de l'air, du bruit et des rayonnements non ionisants ([SABRA](https://www.ge.ch/organisation/ocev-service-air-du-bruit-rayonnements-non-ionisants)) de Genève, ainsi que des mesures de l'Office cantonal de l'eau ([OCEau](https://www.ge.ch/organisation/office-cantonal-eau-oceau)).
+Les données disponibles sur [https://www.gexplore.ch/](https://www.gexplore.ch/) sont extraites de la station de mesures de l'HEPIA ([Climacity](https://www.climacity.org/)), des stations de mesure du Service de l'air, du bruit et des rayonnements non ionisants ([SABRA](https://www.ge.ch/organisation/ocev-service-air-du-bruit-rayonnements-non-ionisants)) de Genève, ainsi que des mesures de l'Office cantonal de l'eau ([OCEau](https://www.ge.ch/organisation/office-cantonal-eau-oceau)).
+
+### Récolte automatique
+
+Le service `collector` (même image que l'application, commande `supercronic -passthrough-logs /app/docker/crontab`) lance les collecteurs selon [`docker/crontab`](docker/crontab) ; leur sortie apparaît dans les logs du conteneur. [`collect.py`](collect.py) reprend chaque source là où ses fichiers s'arrêtent, par tranches de 31 jours, jusqu'à la veille : une récolte manquée ou en échec est rattrapée au passage suivant.
+
+| Source | Collecteur | Fréquence (UTC) | Remarques |
+|---|---|---|---|
+| Climacity (station Prairie, HEPIA) | `Climacity/climacity.py` | toutes les 6 h | Depuis 2025, climacity.org est un Grafana : le collecteur lit son tableau de bord public, qui ne donne que les **48 dernières heures** (pas de rattrapage possible). Visibilité, PM2.5 et PM10 n'y figurent plus ; hc, az et tsv sont calculés. |
+| SABRA | `SABRA/sabra.py` | 04:30 | Scraping de ropag-data.ch avec Firefox headless. |
+| VHG | `VHG/vhg.py` | 05:00 | API vhg.ch, identifiants `env_username_VHG` et `env_encrypted_password_VHG`. |
+
+Ensuite `insert_ssp_db` (05:30) ajoute en base les stations et paramètres apparus, et `zip-folder.sh` (03:00) refait les archives téléchargeables. Lancement à la main : `python3 collect.py sabra --dry-run` affiche les commandes, sans `--dry-run` il récolte.
 
 ## Backend
 
@@ -46,7 +58,7 @@ L'objectif est de faciliter l'accès des données climatiques du canton de Genè
 
 ## Intégration et déploiement continu
 
-Afin de faciliter l'intégration et le déploiement de l'application web, nous avons conteneurisé cette dernière avec Docker grâce aux GitHub Actions : à chaque push sur `master`, l'image est construite sur un runner GitHub et publiée sur `ghcr.io/heg-midas/midas:master` (un lancement manuel depuis l'onglet Actions publie l'image d'une autre branche sous le nom de cette branche).
+Afin de faciliter l'intégration et le déploiement de l'application web, nous avons conteneurisé cette dernière avec Docker grâce aux GitHub Actions : à chaque push sur `master`, l'image est construite sur un runner GitHub et publiée sur `ghcr.io/heg-midas/midas:master` et `ghcr.io/heg-midas/midas:sha-<commit>` (un lancement manuel depuis l'onglet Actions publie l'image d'une autre branche sous le nom de cette branche).
 
 Le déploiement se fait ensuite sur le serveur de production, qui héberge son propre `docker-compose.yml` (base SQLite montée depuis l'hôte, nginx pour `/static/`, Traefik devant) :
 
@@ -68,13 +80,14 @@ Au démarrage, le conteneur installe les dépendances, génère et applique les 
 Depuis un terminal du conteneur (`devcontainer exec --workspace-folder . bash`) :
 
 - `python MIDAS/manage.py <commande>` : commandes Django (`insert_ssp_db`, `update_db_params_infos`, `test`, ...)
-- `python Climacity/climacity.py -s 2024-01-01 -e 2024-01-02` : récolte Climacity
+- `python Climacity/climacity.py` : récolte Climacity (48 dernières heures)
 - `python SABRA/sabra.py -s 2024-01-01 -e 2024-01-02` : récolte SABRA (Firefox headless)
+- `python collect.py sabra|vhg|climacity` : récolte avec rattrapage, comme en production
 - `pip install <paquet>` puis ajout de la version dans `requirements.txt`
 
 Les variables d'environnement `DJANGO_SECRET_KEY`, `DJANGO_DEBUG` (`1`/`0`) et `DJANGO_CSRF_TRUSTED_ORIGINS` (origines séparées par des virgules) surchargent `MIDAS/MIDAS/settings/base.py`.
 
-L'image de production (`Dockerfile`, `docker-compose.prod.yml`) repose sur `python:3.13-slim-bookworm` avec Firefox ESR, geckodriver, Node.js et Google Closure Compiler (minification JS de django-compressor) installés au build. `MIDAS/MIDAS/settings/prod.py` désactive `DEBUG` et WhiteNoise sert les fichiers statiques collectés par `collectstatic`.
+L'image de production (`Dockerfile`, `docker-compose.prod.yml`) repose sur `python:3.13-slim-bookworm` avec Firefox ESR, geckodriver, supercronic, Node.js et Google Closure Compiler (minification JS de django-compressor) installés au build. `MIDAS/MIDAS/settings/prod.py` désactive `DEBUG` et WhiteNoise sert les fichiers statiques collectés par `collectstatic`.
 
 ## Code Open Source
 

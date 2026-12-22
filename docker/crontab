@@ -1,20 +1,19 @@
-# Scraper Crontab
+# Récolte automatique des données de MIDAS, lue par supercronic dans le service « collector »
+# (voir docker-compose.prod.yml et README). Heures en UTC (heure de Zurich = UTC+1, UTC+2 en été).
+# Chaque récolte reprend là où les fichiers s'arrêtent (collect.py) : une exécution manquée ou
+# en échec est rattrapée au passage suivant.
 
-# Get yesterday date
-YDate=$(date -d "yesterday" +'%Y-%m-%d')
-SHELL=/bin/bash
-PATH=/usr/local/bin:/usr/bin:/bin
+# Climacity (Grafana public, 48 dernières heures seulement) : toutes les 6 heures
+20 */6 * * * cd /app && python3 collect.py climacity
 
-# Climacity
-#0 0 * * * /usr/local/bin/python /app/Climacity/climacity.py -s $YDate > /proc/1/fd/1 2>/proc/1/fd/2
-# Need to get yesterday value for SABRA or we're gonna skip a lot of datas > /proc/1/fd/1 2>/proc/1/fd/2
-#0 1 * * * /usr/local/bin/python /app/SABRA/sabra.py -s $YDate > /proc/1/fd/1 2>/proc/1/fd/2
+# SABRA (scraping de ropag-data.ch avec Firefox) : chaque nuit, jusqu'à la veille
+30 4 * * * cd /app && python3 collect.py sabra
 
-# Script calling Climacity and SABRA
-0 0 * * * /app/sources.py > /proc/1/fd/1 2>/proc/1/fd/2
+# VHG (API vhg.ch, identifiants env_username_VHG / env_encrypted_password_VHG) : chaque nuit
+0 5 * * * cd /app && python3 collect.py vhg
 
-# Handling logs
-0 2 * * * /usr/local/bin/python /app/logs/logs_handler.py > /proc/1/fd/1 2>/proc/1/fd/2
+# Nouvelles stations ou nouveaux paramètres apparus dans les fichiers : ajout en base
+30 5 * * * cd /app && python3 MIDAS/manage.py insert_ssp_db
 
-# Handling logs
-0 3 * * * /app/zip-folder.sh > /proc/1/fd/1 2>/proc/1/fd/2
+# Archives zip téléchargeables depuis « Gestion des données »
+0 3 * * * cd /app && ./zip-folder.sh
