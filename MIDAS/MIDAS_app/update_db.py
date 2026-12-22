@@ -1,5 +1,6 @@
 from .models import Source, Station, Parameter, ParametersOfStation
 from django.conf import settings
+import csv
 import os
 import re
 
@@ -12,18 +13,22 @@ header_dictionary = {
 
 
 def insert_sources():
+    """Crée les sources de sources.csv ; met à jour l'url et la description de celles qui existent."""
     print("Inserting sources")
     sources_csv_path = os.path.join(settings.BASE_DIR, '../sources.csv')
     if os.path.isfile(sources_csv_path):
-        sources_csv = open(sources_csv_path, 'r')
-        sources_csv_array = sources_csv.read().splitlines()
-        for source in sources_csv_array[1:]:
-            elements = source.split(',')
-            if len(Source.objects.filter(name=elements[0])) == 0:
-                s = Source(name=elements[0], url=elements[1], infos=elements[2])
-                s.save()
-        
-        sources_csv.close()
+        with open(sources_csv_path, encoding='utf-8', newline='') as sources_csv:
+            for row in csv.DictReader(sources_csv):
+                name = (row.get('name') or '').strip()
+                if not name:
+                    continue
+                url, infos = (row.get('url') or '').strip(), (row.get('infos') or '').strip()
+                source = Source.objects.filter(name=name).first()
+                if source is None:
+                    Source(name=name, url=url, infos=infos).save()
+                elif (source.url, source.infos) != (url, infos):
+                    source.url, source.infos = url, infos
+                    source.save()
 
 
 def insert_stations():
@@ -44,6 +49,31 @@ def insert_stations():
                             s.save()
                         except:
                             pass
+
+
+PHENOLOGY_PREFIX = 'Phéno '
+PHENOLOGY_INFOS = "Date de l'observation, en jour de l'année (1 = 1er janvier)"
+
+
+def parameter_descriptions():
+    """{nom: description} de parameters.csv (paramètres des collecteurs sans en-tête descriptif)."""
+    path = os.path.join(settings.BASE_DIR, '../parameters.csv')
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding='utf-8', newline='') as f:
+        return {row['name'].strip(): row['infos'].strip() for row in csv.DictReader(f) if row.get('name')}
+
+
+def describe_parameters():
+    """Remplit la description des paramètres qui n'en ont pas encore (sans écraser celles des sources)."""
+    descriptions = parameter_descriptions()
+    for parameter in Parameter.objects.filter(infos=''):
+        infos = descriptions.get(parameter.name)
+        if infos is None and parameter.name.startswith(PHENOLOGY_PREFIX):
+            infos = '{} : {}'.format(parameter.name[len(PHENOLOGY_PREFIX):], PHENOLOGY_INFOS)
+        if infos:
+            parameter.infos = infos
+            parameter.save()
 
 
 def insert_parameters():
@@ -128,6 +158,27 @@ def update_infos_parameters():
 
 
 # regex detecting 3 or more spaces : \s{3,}
+
+
+def insert_missing_coordinates():
+    """Coordonnées de stations_coordinates.csv pour les stations qui n'en ont pas encore."""
+    path = os.path.join(settings.BASE_DIR, '../stations_coordinates.csv')
+    if not os.path.isfile(path):
+        return
+    missing = {station.name: station for station in Station.objects.filter(latitude__isnull=True)}
+    if not missing:
+        return
+    with open(path, encoding='utf-8', newline='') as f:
+        rows = csv.reader(f)
+        next(rows, None)
+        for row in rows:
+            if len(row) < 4 or row[0] not in missing:
+                continue
+            station = missing.pop(row[0])
+            station.latitude, station.longitude = row[1].strip(), row[2].strip()
+            station.coordinates_exact = row[3].strip() == 'True'
+            station.save()
+            print("Coordinates added for station : '{}'".format(station.name))
 
 
 def insert_lat_long_from_csv():

@@ -7,6 +7,8 @@
 **/*.sqlite3
 media/**/*.csv
 media/**/*.zip
+media/**/*.part
+media/.collect_*.lock
 logs/*.txt
 # Pilotes Selenium embarques : l'image installe Firefox ESR + geckodriver ; seul geckodriver_linux reste en secours
 SABRA/chromedriver_*

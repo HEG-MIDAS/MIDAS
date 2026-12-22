@@ -14,6 +14,8 @@ config.ini
 # Files
 *.csv
 !sources.csv
+!stations_coordinates.csv
+!parameters.csv
 *.sql*
 *.zip
 *.txt
@@ -27,3 +29,7 @@ static/*
 # Artefacts de build du paquet local (pip install ./packaging_merge_csv_by_date)
 *.egg-info/
 packaging_merge_csv_by_date/build/
+
+# Collecteurs : verrous et fichiers temporaires d'écriture
+media/.collect_*.lock
+media/.tmp/

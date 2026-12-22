@@ -1,7 +1,8 @@
 # Récolte automatique des données de MIDAS, lue par supercronic dans le service « collector »
 # (voir docker-compose.prod.yml et README). Heures en UTC (heure de Zurich = UTC+1, UTC+2 en été).
-# Chaque récolte reprend là où les fichiers s'arrêtent (collect.py) : une exécution manquée ou
-# en échec est rattrapée au passage suivant.
+# Chaque récolte reprend là où les fichiers s'arrêtent ou relit une fenêtre récente (collect.py) :
+# une exécution manquée ou en échec est rattrapée au passage suivant. Un verrou par script empêche
+# deux exécutions simultanées.
 
 # Climacity (Grafana public, 48 dernières heures seulement) : toutes les 6 heures
 20 */6 * * * cd /app && python3 collect.py climacity
@@ -9,8 +10,24 @@
 # SABRA (scraping de ropag-data.ch avec Firefox) : chaque nuit, jusqu'à la veille
 30 4 * * * cd /app && python3 collect.py sabra
 
-# VHG (API vhg.ch, identifiants env_username_VHG / env_encrypted_password_VHG) : chaque nuit
-0 5 * * * cd /app && python3 collect.py vhg
+# MétéoSuisse (open data, fichiers « recent » + « now ») : toutes les 6 heures
+40 */6 * * * cd /app && python3 collect.py meteosuisse
+
+# Agrometeo (API publique, valeurs 10 min agrégées à l'heure) : chaque nuit, jusqu'à la veille
+15 4 * * * cd /app && python3 collect.py agrometeo
+
+# OFEV (LINDAS, dernière mesure) : toutes les 10 minutes ; graphiques 7 jours chaque nuit pour
+# combler les trous
+*/10 * * * * cd /app && python3 collect.py ofev
+45 3 * * * cd /app && python3 collect.py ofev-graphiques
+
+# Alplakes (modèle du Léman, pas de 3 heures) : chaque matin
+0 7 * * * cd /app && python3 collect.py alplakes
+
+# VHG, portail public vhg.ch : 7 derniers jours non validés 4 fois par jour, export validé de
+# l'année précédente chaque dimanche
+0 1,7,13,19 * * * cd /app && python3 collect.py vhg
+0 2 * * 0 cd /app && python3 collect.py vhg-valide
 
 # Nouvelles stations ou nouveaux paramètres apparus dans les fichiers : ajout en base
 30 5 * * * cd /app && python3 MIDAS/manage.py insert_ssp_db

@@ -6,7 +6,16 @@
 // Arrays of data selected
 //////////////////////////////////////////////////////////////////////////////////////
 
-var sourcesMap = ["climacity", "sabra", "vhg"];
+// Sources de la carte : celles de l'API, rendues par la vue index (json_script « sources-data ») ;
+// liste fixe si l'appel à l'API a échoué côté serveur
+var sourcesMap = ["climacity", "sabra", "vhg", "meteosuisse", "agrometeo", "ofev", "alplakes"];
+var sourcesData = document.getElementById('sources-data');
+if (sourcesData) {
+    var sourcesFromApi = JSON.parse(sourcesData.textContent).map(function (source) { return source.slug; });
+    if (sourcesFromApi.length > 0) {
+        sourcesMap = sourcesFromApi;
+    }
+}
 var stationsMap4Search = [];
 var stationsMap = [];
 var parametersMap = [];
@@ -572,7 +581,10 @@ function manageMapMenu(stationSlug=null, stationName=null, parametersData=null){
             }
             btnParameter.id = parametersData[i].slug;
             btnParameter.name = parametersData[i].name;
-            btnParameter.setAttribute("onclick", "".concat("manageParameter('", parametersData[i].slug,"','",parametersData[i].name,"')"));
+            // écouteur plutôt qu'un attribut onclick : un nom de paramètre peut contenir une apostrophe
+            const parameterSlug = parametersData[i].slug;
+            const parameterName = parametersData[i].name;
+            btnParameter.addEventListener("click", function () { manageParameter(parameterSlug, parameterName); });
             parametersNode.appendChild(btnParameter);
         }
 

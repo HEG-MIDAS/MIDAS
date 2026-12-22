@@ -1,5 +1,7 @@
 import json
 import os
+import subprocess
+import sys
 import mimetypes
 import django
 import datetime
@@ -22,7 +24,7 @@ from MIDAS_api.views import *
 from rest_framework.request import Request
 from django.contrib import messages
 from . import update_db
-from .source_status import source_name, is_available
+from .source_status import source_name, is_available, statuses
 import time
 from django.contrib.gis.geoip2 import GeoIP2
 import decimal
@@ -234,7 +236,7 @@ def request_data_dasboard(request):
 
 def statut(request):
     get_ip(request)
-    context = {}
+    context = {'sources': statuses()}
     return render(request, 'statut.html', context)
 
 def statut_badge(request, source):
@@ -383,17 +385,28 @@ def manage_data(request):
 def harvest_data(request):
     get_ip(request)
     if 'updateOperation' in request.POST and request.POST['updateOperation'] == 'files':
-        if 'starting_date' in request.POST and 'ending_date' in request.POST and request.POST['starting_date'] != "" and request.POST['ending_date'] != "":
+        try:
+            start = datetime.date.fromisoformat(request.POST.get('starting_date', '')[:10]).isoformat()
+            end = datetime.date.fromisoformat(request.POST.get('ending_date', '')[:10]).isoformat()
+        except ValueError:
+            start = end = None
+        if start and end:
+            # slug de la source -> commande (liste d'arguments, sans shell) ; les scripts sans dates
+            # récupèrent tout ce que leur source garde (MétéoSuisse : tout l'historique, OFEV : 40 jours)
             source_dict = {
-                "climacity": "python3 {}/climacity.py -s {} -e {}".format(settings.CLIMACITY_ROOT, str(request.POST['starting_date']), str(request.POST['ending_date'])),
-                "sabra" : "python3 {}/sabra.py -s {} -e {}".format(settings.SABRA_ROOT, str(request.POST['starting_date']), str(request.POST['ending_date'])),
-                "vhg" : "python3 {}/vhg.py -s {} -e {}".format(settings.VHG_ROOT, str(request.POST['starting_date']), str(request.POST['ending_date']))
+                "climacity": ['Climacity/climacity.py', '-s', start, '-e', end],
+                "sabra": ['SABRA/sabra.py', '-s', start, '-e', end],
+                "vhg": ['VHG/vhg_public.py', '--valide', '-s', start, '-e', end],
+                "meteosuisse": ['MeteoSuisse/meteosuisse.py', '--historique'],
+                "agrometeo": ['Agrometeo/agrometeo.py', '-s', start, '-e', end],
+                "ofev": ['OFEV/ofev.py', '--graphiques', '40'],
+                "alplakes": ['Alplakes/alplakes.py', '-s', start, '-e', end],
             }
-            if 'source_list' in request.POST:
-                for s in request.POST.getlist('source_list'):
-                    if s in source_dict:
-                        print("Launching {}".format(s))
-                        print("{}".format(os.system(source_dict[s])))
+            root = os.path.join(settings.BASE_DIR, '..')
+            for s in request.POST.getlist('source_list'):
+                if s in source_dict:
+                    print("Launching {}".format(s))
+                    print("{}".format(subprocess.run([sys.executable] + source_dict[s], cwd=root).returncode))
     elif request.POST['updateOperation'] == 'db':
         print("Updating Database...")
         print("{}".format(os.system("python3 MIDAS/manage.py insert_ssp_db")))
