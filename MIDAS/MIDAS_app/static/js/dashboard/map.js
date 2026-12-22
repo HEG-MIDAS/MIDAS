@@ -423,7 +423,10 @@ function manageLegendText(isOpen=false, parametersData=null){
             }
         });
         divLegend.hidden = false;
-        dropupBootstrap.show();
+        // sur téléphone, la légende ouverte cacherait la carte : bouton « Légende » seulement
+        if (window.innerWidth >= 768) {
+            dropupBootstrap.show();
+        }
     }
     else {
         divLegend.hidden = true;

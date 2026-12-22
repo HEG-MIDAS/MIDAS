@@ -406,3 +406,114 @@ hr.dashed {
     width: 100%;
     padding-bottom: 0;
 }
+
+/* ---------- Responsive ---------- */
+
+/* hauteur réelle de l'écran sur mobile (barre d'adresse comprise) */
+@supports (height: 100dvh) {
+    #map {
+        height: calc(100dvh - 3.5rem);
+    }
+    .layer-over-search .card {
+        height: calc(100dvh - 3.5rem);
+    }
+}
+
+.dropdown-menu {
+    max-width: calc(100vw - 1rem);
+}
+
+/* Tablettes */
+@media (min-width: 768px) and (max-width: 991.98px) {
+    #search-bar {
+        width: 45vw;
+    }
+    .layer-over-search .card {
+        width: 50vw;
+    }
+    .extension-chevron-on {
+        left: 50vw;
+    }
+    #badges-recap {
+        left: 51vw;
+        max-width: 45vw;
+    }
+    .modal-dialog {
+        max-width: 94vw !important;
+    }
+    .modal-content {
+        width: 94vw;
+    }
+}
+
+/* Téléphones */
+@media (max-width: 767.98px) {
+    /* Carte : recherche sur toute la largeur (place laissée au zoom Leaflet) */
+    #search-bar {
+        width: calc(100vw - 4.5rem);
+    }
+    /* Panneau latéral : presque tout l'écran, le chevron reste visible à droite */
+    .layer-over-search .card {
+        width: calc(100vw - 2.75rem);
+    }
+    .extension-chevron-on {
+        left: calc(100vw - 2.75rem);
+    }
+    .card-map-stations {
+        margin-top: 3.25rem;
+    }
+    .layer-over-search .card h2 {
+        font-size: 1.35rem;
+    }
+    /* Badges de sélection : sous la barre de recherche */
+    #badges-recap {
+        top: 6.75rem;
+        left: 0.5rem;
+        max-width: calc(100vw - 4.5rem);
+        font-size: 1.1em;
+    }
+    #advanced-map-selection {
+        bottom: 1.75rem;
+        right: 0.75rem;
+    }
+    .legend {
+        margin-bottom: 4.75rem !important;
+        margin-right: 0.75rem !important;
+    }
+    .legend .dropdown-menu {
+        width: min(20rem, calc(100vw - 1.5rem));
+        max-height: 40vh;
+    }
+    /* Graphique de la carte : fenêtre plein écran */
+    .modal-dialog {
+        max-width: none !important;
+        margin: 0.5rem;
+    }
+    .modal-content {
+        width: 100%;
+    }
+    /* Mode avancé : marges de 10 % supprimées */
+    #midas-container-advanced {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+    .accordion, .title, #EchartsParameters {
+        margin-left: 0;
+        margin-right: 0;
+    }
+    .accordion {
+        position: relative;
+    }
+    .submit-data-dashboard, .addResearch, .addResearch[disabled], .switch-accordeon, .dimension-display {
+        margin-right: 0;
+        padding-right: 0;
+    }
+    /* croix de suppression d'un filtre : en haut à droite, à côté de son titre */
+    .delete-search {
+        float: none;
+        position: absolute;
+        top: 0.2rem;
+        right: 0;
+        margin: 0;
+    }
+}
