@@ -1,5 +1,5 @@
 // Author : David Nogueiras Blanco
-// Last edition : 21.03.2024
+// Last edition : 23.12.2026
 // Project : MIDAS (HEG)
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -25,494 +25,309 @@ function echartsGridTop(mainID) {
     return isNarrowChart(mainID) ? 85 : 60;
 }
 
-// Handles the responsiveness of the echarts plot
-function resetEchartsPlot() {
-    if (myChart != null && myChart != '' && myChart != undefined) {
-        myChart.dispose() //Solve the error reported by echarts dom already loaded
-    }
-
-    try {
-        if (option && option.legend) {
-            option.legend = echartsLegend(myChartMainID, option.legend.data);
-            option.grid.top = echartsGridTop(myChartMainID);
-        }
-        // Initialize the echarts instance based on the prepared dom
-        myChart = echarts.init(document.getElementById(myChartMainID));
-
-        // Display the chart using the configuration items and data just specified.
+// Apply the changes made to option (statistics, type of display, limits of the axes)
+function refreshChart() {
+    if (myChart) {
         myChart.setOption(option, true);
-    } catch(error){
-        
     }
 }
 
-window.addEventListener('resize', resetEchartsPlot);
+// On resize: only resize the chart (it used to be destroyed and drawn again at every resize event)
+let resizeTimer = null;
+window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+        if (!myChart || !option.legend) {
+            return;
+        }
+        const legend = echartsLegend(myChartMainID, option.legend.data);
+        if (legend.top !== option.legend.top) {
+            option.legend = legend;
+            option.grid.top = echartsGridTop(myChartMainID);
+            myChart.setOption({ legend: option.legend, grid: option.grid });
+        }
+        myChart.resize();
+    }, 150);
+});
 
 // Draw lines on echarts plot following the requested parameter
-function addMarkLineToEchartsPlot(e, typeString, nameString){
-    if (e.checked) {
-        for (var i=0; i < option.series.length; i++) {
-            if (!option.series[i].markLine.data.some(e => e.type === typeString)){
-                option.series[i].markLine.data.push({ type: typeString, name: nameString });
-            }
+function addMarkLineToEchartsPlot(checked, typeString, nameString){
+    option.series.forEach(function (serie) {
+        const lines = serie.markLine.data.filter(line => line.type !== typeString);
+        if (checked) {
+            lines.push({ type: typeString, name: nameString });
         }
-    }
-    else {
-        for (var i=option.series.length-1; i >= 0; i--) {
-            option.series[i].markLine.data.forEach((element, index) => {
-                if (element.type === typeString){
-                    option.series[i].markLine.data.splice(index, 1);
-                }
-            });
-        }
-    }
-    resetEchartsPlot();
+        serie.markLine.data = lines;
+    });
+    refreshChart();
 }
 
-// 
+// Line, bar or scatter for one series
 function changeLinePlotDisplay(name, displayType){
-    option.series.forEach(function(element, currentIndex) {
-        if (element.name == name){
-            element.type = displayType;
+    option.series.forEach(function (serie) {
+        if (serie.name == name) {
+            serie.type = displayType;
         }
     });
-
-    resetEchartsPlot();
+    refreshChart();
 }
 
-// Change the display of the extremes values on Y axis
-function changeXtremeValuesDisplayYAxis(value, filterWorkingOn, changeMax=true){
-    if (value.length == 0){
-        value = undefined;
-    }
-    if (changeMax){
-        option.yAxis[filterWorkingOn].max = value;
-    }
-    else {
-        option.yAxis[filterWorkingOn].min = value;
-    }
-
-    resetEchartsPlot();
+// Change the extreme values displayed on a Y axis (empty field: automatic)
+function changeXtremeValuesDisplayYAxis(value, axisIndex, changeMax=true){
+    option.yAxis[axisIndex][changeMax ? 'max' : 'min'] = value.length == 0 ? undefined : Number(value);
+    refreshChart();
 }
 
-// Add the possibility to display mean, max, min on the plotted data
-function addRuleOfEChartsParameters(idChart, echartSeriesNames){
-    let baseDiv = document.getElementById("EchartsParameters");
-    if (idChart == "mainMap"){
-        baseDiv = document.getElementById("EchartsParametersMap");
+// Small DOM helper
+function element(tag, classes = [], text = null) {
+    const node = document.createElement(tag);
+    classes.forEach(c => node.classList.add(c));
+    if (text !== null) {
+        node.textContent = text;
     }
-    
-    while (baseDiv.firstChild) {
-        baseDiv.removeChild(baseDiv.firstChild);
-    }
+    return node;
+}
 
-    const div = document.createElement("div");
-    div.classList.add("container");
-    div.id = "EchartsViewParameters";
+// Panel of display settings: statistics, type of display per series, limits per Y axis.
+// Built with textContent and addEventListener: names with an apostrophe (L'Aire...) used to break the panel.
+function addRuleOfEChartsParameters(mainID){
+    const baseDiv = document.getElementById(mainID == "mainMap" ? "EchartsParametersMap" : "EchartsParameters");
+    baseDiv.replaceChildren();
+    const collapseID = "collapseEchartsParameters-" + mainID;
 
-    const title = document.createElement("div");
-    title.innerHTML = "Paramètres d'affichage <i class='fa-solid fa-chevron-down'></i>";
+    const div = element("div", ["container"]);
+    div.id = "EchartsViewParameters-" + mainID;
 
-    // title.href = "#collapseEchartsParameters";
-    title.classList.add("echartsParametersCollapse", "echartsParametersCollapseOff");
-    title.id = "echartsParametersCollapse";
-    title.dataset.bsToggle="collapse";
-    title.dataset.bsTarget = "#collapseEchartsParameters"
-    title.type="button";
+    const title = element("div", ["echartsParametersCollapse", "echartsParametersCollapseOff"], "Paramètres d'affichage ");
+    title.appendChild(element("i", ["fa-solid", "fa-chevron-down"]));
+    title.dataset.bsToggle = "collapse";
+    title.dataset.bsTarget = "#" + collapseID;
+    title.setAttribute("role", "button");
     title.setAttribute("aria-expanded", "false");
-    title.setAttribute("aria-controls", "collapseEchartsParameters");
-    title.setAttribute("onclick", "animateChevron()");
-
+    title.setAttribute("aria-controls", collapseID);
     div.appendChild(title);
 
-    const divCollapse = document.createElement("div");
-    divCollapse.classList.add("collapse");
-    divCollapse.id = "collapseEchartsParameters";
+    const divCollapse = element("div", ["collapse"]);
+    divCollapse.id = collapseID;
+    // Chevron turned when the panel opens or closes
+    divCollapse.addEventListener("show.bs.collapse", () => title.classList.replace("echartsParametersCollapseOff", "echartsParametersCollapseOn"));
+    divCollapse.addEventListener("hide.bs.collapse", () => title.classList.replace("echartsParametersCollapseOn", "echartsParametersCollapseOff"));
 
-    // Creates some buttons that allow to show statistical values on the echarts graph
-
-    const divStats = document.createElement("div");
-    divStats.classList.add("row");
-    divStats.id = "EchartsViewParametersStatistics";
-
-    const averageDiv = document.createElement("div");
-    averageDiv.classList.add("col");
-    const averageInp = document.createElement("input");
-    averageInp.className = "form-check-input ";
-    averageInp.type = "checkbox";
-    averageInp.id = "CheckAverage";
-    averageInp.setAttribute("onclick", "addMarkLineToEchartsPlot(this, 'average', 'Avg')");
-    const averageLab = document.createElement("label");
-    averageLab.className = "form-check-label lab-param-echarts";
-    averageLab.setAttribute("for", "CheckAverage");
-    averageLab.innerText = "Afficher la moyenne";
-
-    averageDiv.appendChild(averageInp);
-    averageDiv.appendChild(averageLab);
-
-    divStats.appendChild(averageDiv);
-
-    // Median button
-    const medianDiv = document.createElement("div");
-    medianDiv.classList.add("col");
-    const medianInp = document.createElement("input");
-    medianInp.className = "form-check-input";
-    medianInp.type = "checkbox";
-    medianInp.id = "CheckMedian";
-    medianInp.setAttribute("onclick", "addMarkLineToEchartsPlot(this, 'median', 'Median')");
-    const medianLab = document.createElement("label");
-    medianLab.className = "form-check-label lab-param-echarts";
-    medianLab.setAttribute("for", "CheckMedian");
-    medianLab.innerText = "Afficher la médiane";
-
-    medianDiv.appendChild(medianInp);
-    medianDiv.appendChild(medianLab);
-
-    divStats.appendChild(medianDiv);
-
-    // Max button
-    const maxDiv = document.createElement("div");
-    maxDiv.classList.add("col");
-    const maxInp = document.createElement("input");
-    maxInp.className = "form-check-input";
-    maxInp.type = "checkbox";
-    maxInp.id = "CheckMax";
-    maxInp.setAttribute("onclick", "addMarkLineToEchartsPlot(this, 'max', 'Max')");
-    const maxLab = document.createElement("label");
-    maxLab.className = "form-check-label lab-param-echarts";
-    maxLab.setAttribute("for", "CheckMax");
-    maxLab.innerText = "Afficher le maximum";
-
-    maxDiv.appendChild(maxInp);
-    maxDiv.appendChild(maxLab);
-
-    divStats.appendChild(maxDiv);
-
-    // Min button
-    const minDiv = document.createElement("div");
-    minDiv.classList.add("col");
-    const minInp = document.createElement("input");
-    minInp.className = "form-check-input";
-    minInp.type = "checkbox";
-    minInp.id = "CheckMin";
-    minInp.setAttribute("onclick", "addMarkLineToEchartsPlot(this, 'min', 'Min')");
-    const minLab = document.createElement("label");
-    minLab.className = "form-check-label lab-param-echarts";
-    minLab.setAttribute("for", "CheckMin");
-    minLab.innerText = "Afficher le minimum";
-
-    minDiv.appendChild(minInp);
-    minDiv.appendChild(minLab);
-
-    divStats.appendChild(minDiv);
-    
+    // Statistics drawn as horizontal lines on every series
+    const divStats = element("div", ["row"]);
+    [['average', 'Avg', 'Afficher la moyenne'], ['median', 'Median', 'Afficher la médiane'],
+     ['max', 'Max', 'Afficher le maximum'], ['min', 'Min', 'Afficher le minimum']].forEach(function ([type, name, label]) {
+        const col = element("div", ["col"]);
+        const input = element("input", ["form-check-input"]);
+        input.type = "checkbox";
+        input.id = "Check-" + type + "-" + mainID;
+        input.addEventListener("change", () => addMarkLineToEchartsPlot(input.checked, type, name));
+        const lab = element("label", ["form-check-label", "lab-param-echarts"], label);
+        lab.setAttribute("for", input.id);
+        col.append(input, lab);
+        divStats.appendChild(col);
+    });
     divCollapse.appendChild(divStats);
+    divCollapse.appendChild(element("hr", ["solid"]));
 
-    const separationStatsFilters = document.createElement("hr");
-    separationStatsFilters.classList.add("solid");
-
-    divCollapse.appendChild(separationStatsFilters);
-
-    // Create a select for each element displayed that allow to change the line to bar or bar to line
-
-    const divPlot = document.createElement("div");
-    divPlot.id = "EchartsViewParametersPlot";
-
-    for (var i=0; i<echartSeriesNames.length; i++){
-
-        const divRow = document.createElement("div");
-        divRow.classList.add("row");
-
-
-        const divColLabel = document.createElement("div");
-        divColLabel.classList.add("col-auto");
-        divColLabel.classList.add("label-display-parameters");
-
-        const labelElement = document.createElement("p");
-        labelElement.innerHTML = echartSeriesNames[i]+" :";
-
-        divColLabel.appendChild(labelElement);
-        divRow.appendChild(divColLabel);
-
-
-        const divColSelect = document.createElement("div");
-        divColSelect.classList.add("col-auto");
-
-        const labelSelect = document.createElement("label");
-        labelSelect.classList.add("label-select-type-display");
-        //labelSelect.innerHTML = echartSeriesNames[i]+" :";
-
-        const select = document.createElement("select");
-        select.classList.add("form-select");
-        select.classList.add("select-type-display");
-        select.setAttribute("onchange", "changeLinePlotDisplay('"+echartSeriesNames[i]+"', this.value)");
-
-        TYPESPLOTGRAPH.forEach(function(element){
-            const optionSelectLine = document.createElement("option")
-            optionSelectLine.value = element;
-            optionSelectLine.innerHTML = element;
-
-            select.appendChild(optionSelectLine);
+    // Type of display of each series
+    const divPlot = element("div");
+    divPlot.id = "EchartsViewParametersPlot-" + mainID;
+    option.series.forEach(function (serie) {
+        const row = element("div", ["row"]);
+        const colLabel = element("div", ["col-auto", "label-display-parameters"]);
+        colLabel.appendChild(element("p", [], serie.name + " :"));
+        const colSelect = element("div", ["col-auto"]);
+        const select = element("select", ["form-select", "select-type-display"]);
+        select.setAttribute("aria-label", "Affichage de " + serie.name);
+        TYPESPLOTGRAPH.forEach(function (type) {
+            const opt = element("option", [], type);
+            opt.value = type;
+            select.appendChild(opt);
         });
-
-        labelSelect.appendChild(select);
-        divColSelect.appendChild(labelSelect);
-        divRow.appendChild(divColSelect);
-
-        // Handles creation of input group to modify max value
-
-        const divMaxInput = document.createElement("div");
-        divMaxInput.classList.add("input-group");
-        divMaxInput.classList.add("mb-3");
-        divMaxInput.classList.add("col");
-
-        const spanMax = document.createElement("span");
-        spanMax.classList.add("input-group-text");
-        spanMax.innerHTML = "Max";
-
-        divMaxInput.appendChild(spanMax);
-
-        const maxInput = document.createElement("input");
-        maxInput.classList.add("form-input");
-        maxInput.classList.add("form-control");
-        maxInput.setAttribute("type", "number");
-        maxInput.setAttribute("oninput", "changeXtremeValuesDisplayYAxis(this.value, "+i+")");
-
-        divMaxInput.appendChild(maxInput);
-
-        divRow.appendChild(divMaxInput);
-
-        // Handles creation of input group to modify min value
-
-        const divMinInput = document.createElement("div");
-        divMinInput.classList.add("input-group");
-        divMinInput.classList.add("col");
-        divMinInput.classList.add("mb-3");
-
-        const spanMin = document.createElement("span");
-        spanMin.classList.add("input-group-text");
-        spanMin.innerHTML = "Min";
-
-        divMinInput.appendChild(spanMin);
-
-        const minInput = document.createElement("input");
-        minInput.classList.add("form-input");
-        minInput.classList.add("form-control");
-        minInput.setAttribute("type", "number");
-        minInput.setAttribute("oninput", "changeXtremeValuesDisplayYAxis(this.value, "+i+", false)");
-
-        divMinInput.appendChild(minInput);
-
-        divRow.appendChild(divMinInput);
-
-        divPlot.appendChild(divRow);
-
-        if (i+1 < echartSeriesNames.length){
-            const separationFilterFilter = document.createElement("hr");
-            separationFilterFilter.classList.add("dashed");
-
-            divPlot.appendChild(separationFilterFilter);
-        }
-    }
-
+        select.addEventListener("change", () => changeLinePlotDisplay(serie.name, select.value));
+        colSelect.appendChild(select);
+        row.append(colLabel, colSelect);
+        divPlot.appendChild(row);
+    });
     divCollapse.appendChild(divPlot);
-    div.appendChild(divCollapse);
+    divCollapse.appendChild(element("hr", ["dashed"]));
 
+    // Limits of each Y axis (one axis per parameter, shared by the stations and filters)
+    const divAxes = element("div");
+    option.yAxis.forEach(function (axis, axisIndex) {
+        const row = element("div", ["row"]);
+        const colLabel = element("div", ["col-auto", "label-display-parameters"]);
+        colLabel.appendChild(element("p", [], "Axe " + axis.name + " :"));
+        row.appendChild(colLabel);
+        [['Max', true], ['Min', false]].forEach(function ([label, isMax]) {
+            const group = element("div", ["input-group", "mb-3", "col"]);
+            group.appendChild(element("span", ["input-group-text"], label));
+            const input = element("input", ["form-input", "form-control"]);
+            input.type = "number";
+            input.setAttribute("aria-label", label + " de l'axe " + axis.name);
+            input.addEventListener("input", () => changeXtremeValuesDisplayYAxis(input.value, axisIndex, isMax));
+            group.appendChild(input);
+            row.appendChild(group);
+        });
+        divAxes.appendChild(row);
+    });
+    divCollapse.appendChild(divAxes);
+
+    div.appendChild(divCollapse);
     baseDiv.appendChild(div);
 }
 
-// Format the JSON data to be rendered in an object that can be used for display by echarts
-function generateData(JSONdata, currentIndex, nbOffset, hasFilters){
-    var jsonSeriesData = [];
-    var jsonLegendData = [];
-    var jsonxAxisData = [];
-    var jsonyAxisData = [];
-    var cnt = 0;
-    for (var source in JSONdata) {
-        if (JSONdata.hasOwnProperty(source)) {
-            for (var station in JSONdata[source]) {
-                if (JSONdata[source].hasOwnProperty(station)) {
-                    for (var parameter in JSONdata[source][station]) {
-                        if (JSONdata[source].hasOwnProperty(station)) {
-                            var arrayData = []
-                            JSONdata[source][station][parameter].forEach(element => arrayData.push(element[1]))
-                            var arrayTemp = []
-                            JSONdata[source][station][parameter].forEach(element => arrayTemp.push(element[0]))
-                            var nameOfParam = String(parameter)+" ("+String(station)+" - "+String(source)+")";
-                            if (hasFilters){
-                                nameOfParam.concat(" Filtre " + (arrayCurrentIdx.indexOf(arrayCurrentIdx[currentIndex])+1).toString());
-                            }
-                            jsonSeriesData.push({
-                                "name": nameOfParam,
-                                "xAxisIndex": currentIndex,
-                                "yAxisIndex": nbOffset.offset+currentIndex+cnt,
-                                "data": arrayData,
-                                "type": "line",
-                                "markLine": {
-                                    data: []
-                                },
-                                "zlevel": nbOffset.offset+currentIndex+cnt,
-                                "z": nbOffset.offset+currentIndex+cnt
-                            });
-                            if (!jsonxAxisData.length > 0) {
-                                jsonxAxisData.push({
-                                        "type": 'category',
-                                        "axisTick": {
-                                            "alignWithLabel": true
-                                        },
-                                        "axisLine": {
-                                            "onZero": true,
-                                        },
-                                        "data": arrayTemp,
-                                        axisLabel: {
-
-                                            large: true
-                                        },
-                                });
-                            }
-                            jsonyAxisData.push({
-                                "max": undefined,
-                                "min": undefined,
-                                "type": 'value',
-                                "name": String(parameter),
-                                "position": currentIndex>0 ? 'right' : cnt>0 ? 'right' : 'left',
-                                "alignTicks": true,
-                                "offset": currentIndex>0 ? (nbOffset.offset+cnt)*80 : cnt>0 ? (cnt-1)*80 : 0,
-                                "axisLine": {
-                                    show: true,
-                                },
-                                "nameTextStyle": {
-                                    "padding": currentIndex>0 ? [0, 0, 0, 70] : cnt>0 ? [0, 0, 0, 70] : [0, 70, 0, 0],
-                                }
-                            });
-                            jsonLegendData.push(nameOfParam);
-                            
-                            cnt++;
-                        }
-                    }
-                }
-            }
-        }
+// Points [[time in ms, value], ...] of a series of the server (MIDAS_api.data.dashboard_series):
+// regular series {start, step, values} or irregular {times, values}; null values cut the line
+function seriesPoints(serie) {
+    const points = new Array(serie.values.length);
+    for (let i = 0; i < serie.values.length; i++) {
+        const seconds = serie.times === undefined ? serie.start + i * serie.step : serie.times[i];
+        points[i] = [seconds * 1000, serie.values[i]];
     }
-    nbOffset.offset = cnt-1;
-    var jsonDataParsed = {"legend" : jsonLegendData, "series": jsonSeriesData, "xaxis": jsonxAxisData, "yaxis": jsonyAxisData};
-    return jsonDataParsed
+    return points;
 }
 
-// Draw the chart in the page
-function drawChart(JSONdata, mainID) {
-
-    myChartMainID = mainID
-
-    if (myChart != null && myChart != '' && myChart != undefined) {
-        myChart.dispose() //Solve the error reported by echarts dom already loaded
-    }
-
-    // Initialize the echarts instance based on the prepared dom
-    myChart = echarts.init(document.getElementById(myChartMainID));
-    //myChart.showLoading();
-
-    const colors = ['#5470C6', '#EE6666'];
-
-    var JSONgenerateData = [];
-    var nbOffset = {"offset": 0}
-    JSONdata.forEach(function(element, currentIndex) {
-        JSONgenerateData.push(generateData(element, currentIndex, nbOffset, mainID=="mainAdvanced"));
-    });
-    var legendData = []
-    JSONgenerateData.forEach(element => element['legend'].forEach(e => legendData.push(e)));
-    var seriesData = []
-    JSONgenerateData.forEach(element =>element['series'].forEach(e => seriesData.push(e)));
-    var xaxisData = []
-    JSONgenerateData.forEach(element => element['xaxis'].forEach(e => xaxisData.push(e)));
-    var yaxisData = []
-    JSONgenerateData.forEach(element =>element['yaxis'].forEach(e => yaxisData.push(e)));
-    if (isNarrowChart(mainID)) {
-        // the 70px shift of the axis names pushes them out of a phone-sized plot
-        yaxisData.forEach(e => { e.nameTextStyle = { padding: [0, 0, 0, 0] }; });
-    }
-
-    const checkDivAlert =  document.getElementById("divAlert");
-    if (checkDivAlert!=null) {
-        checkDivAlert.remove();
-    }
-
-    for (let i = 0; i < JSONdata.length; i++) {
-        for (var key in JSONdata[i]) {
-            if (JSONdata[i].hasOwnProperty(key)) {
-                for (var station in JSONdata[i][key]) {
-                    if (JSONdata[i][key].hasOwnProperty(station)) {
-                        if (Object.keys(JSONdata[i][key][station]).length === 0) {
-                            let divAlert = document.createElement("div");
-                            divAlert.classList.add("alert", "alert-warning", "alert-dismissible", "fade", "show", "divAlert");
-                            divAlert.id = "divAlert".concat(station);
-                            divAlert.role = "alert";
-
-                            let textAlert = document.createElement("p");
-                            textAlert.innerHTML = "Aucune donnée trouvée pour la station : <strong>".concat(station, "</strong>")
-
-                            let buttonAlert = document.createElement("button");
-                            buttonAlert.classList.add("btn-close");
-                            buttonAlert.type = "button";
-                            buttonAlert.dataset.bsDismiss = "alert";
-                            buttonAlert.setAttribute("aria-label", "Close");
-
-                            divAlert.appendChild(textAlert);
-                            divAlert.appendChild(buttonAlert);
-                            document.getElementsByTagName("body")[0].appendChild(divAlert);
-                        }
-                    }
-                }
-            }
+// Message above the chart (daily values for long periods)
+function setChartNote(mainID, text) {
+    const id = "chart-note-" + mainID;
+    let note = document.getElementById(id);
+    if (!text) {
+        if (note) {
+            note.remove();
         }
+        return;
     }
+    if (!note) {
+        note = element("div", ["alert", "alert-info", "text-center", "balise-infos"]);
+        note.id = id;
+        note.setAttribute("role", "status");
+        const chart = document.getElementById(mainID);
+        chart.parentElement.parentElement.insertBefore(note, chart.parentElement);
+    }
+    note.textContent = text;
+}
 
-    setTimeout(deleteSmoothlyAlertDiv, 2000);
+// Temporary alert for the stations without data
+function alertEmptyStations(names) {
+    document.querySelectorAll(".divAlert").forEach(alert => alert.remove());
+    names.forEach(function (station) {
+        const divAlert = element("div", ["alert", "alert-warning", "alert-dismissible", "fade", "show", "divAlert"]);
+        divAlert.setAttribute("role", "alert");
+        const text = element("p", [], "Aucune donnée trouvée pour la station : ");
+        text.appendChild(element("strong", [], station));
+        const close = element("button", ["btn-close"]);
+        close.type = "button";
+        close.dataset.bsDismiss = "alert";
+        close.setAttribute("aria-label", "Fermer");
+        divAlert.append(text, close);
+        document.body.appendChild(divAlert);
+    });
+    if (names.length > 0) {
+        setTimeout(deleteSmoothlyAlertDiv, 2000);
+    }
+}
 
-    // Specify the configuration items and data for the chart
+// Draw the chart in the page.
+// filters: [{number, start: Date, end: Date, data: response of /request-data-dashboard/}]
+// Time axis (one per filter, in the local time of the visitor), one Y axis per parameter.
+function drawChart(filters, mainID) {
+    myChartMainID = mainID;
+    if (myChart) {
+        myChart.dispose();
+    }
+    myChart = echarts.init(document.getElementById(mainID));
+
+    const several = filters.length > 1;
+    const xAxis = [], yAxis = [], series = [], legend = [], empty = [];
+    const axisOfParameter = {};
+    let daily = false;
+    filters.forEach(function (filter, f) {
+        daily = daily || filter.data.daily;
+        filter.data.empty.forEach(station => empty.push(station));
+        xAxis.push({
+            type: 'time',
+            min: filter.start.getTime(),
+            max: filter.end.getTime(),
+            position: f == 0 ? 'bottom' : 'top',
+            name: several ? 'Filtre ' + filter.number : '',
+            nameLocation: 'middle',
+            nameGap: 26,
+            axisLine: { onZero: false },
+        });
+        filter.data.series.forEach(function (serie) {
+            if (!(serie.parameter in axisOfParameter)) {
+                const k = yAxis.length;
+                axisOfParameter[serie.parameter] = k;
+                yAxis.push({
+                    type: 'value',
+                    name: serie.parameter,
+                    position: k == 0 ? 'left' : 'right',
+                    offset: k > 1 ? (k - 1) * 70 : 0,
+                    alignTicks: true,
+                    axisLine: { show: true },
+                    max: undefined,
+                    min: undefined,
+                });
+            }
+            let name = serie.parameter + " (" + serie.station + " - " + serie.source + ")";
+            if (several) {
+                name += " · filtre " + filter.number;
+            }
+            const points = seriesPoints(serie);
+            legend.push(name);
+            series.push({
+                name: name,
+                type: 'line',
+                xAxisIndex: f,
+                yAxisIndex: axisOfParameter[serie.parameter],
+                data: points,
+                // only the visible points are drawn, reduced to the width of the chart
+                sampling: 'lttb',
+                showSymbol: points.length < 200,
+                connectNulls: false,
+                markLine: { data: [] },
+            });
+        });
+    });
+
+    alertEmptyStations(empty);
+    setChartNote(mainID, daily
+        ? "Plus d'un an : une valeur par jour (UTC) — moyenne, somme pour _Tot et PLU, max/min pour _Max/_Min. " +
+          "« Télécharger » donne les valeurs horaires."
+        : null);
+
+    const allX = xAxis.map((_, i) => i);
     option = {
         tooltip: {
-            trigger: 'axis'
+            trigger: 'axis',
+            valueFormatter: value => value == null ? '–' : Number(value).toLocaleString('fr-CH', { maximumFractionDigits: 2 }),
         },
         toolbox: {
             feature: {
-                dataView: { show: true, readOnly: false },
-                dataZoom: { yAxisIndex: 'none'},
+                dataZoom: { yAxisIndex: 'none' },
                 magicType: { show: true, type: ['line', 'bar'] },
                 restore: { show: true },
-                saveAsImage: { show: true, restore: true }
+                saveAsImage: { show: true }
             },
             padding: [0, 0, 0, 0]
         },
-        legend: echartsLegend(mainID, legendData),
+        legend: echartsLegend(mainID, legend),
         grid: {
             containLabel: true,
-            top: echartsGridTop(mainID),
-            width: "auto",
-            heigth: "800px"
+            // room for the names of the time axes when there are two filters
+            top: echartsGridTop(mainID) + (several ? 25 : 0),
+            bottom: several ? 90 : 70,
         },
-        xAxis: xaxisData,
-        yAxis: yaxisData,
+        xAxis: xAxis,
+        yAxis: yAxis.length > 0 ? yAxis : [{ type: 'value' }],
         dataZoom: [
-            {
-              type: 'inside',
-              start: 0,
-              end: 100
-            },
-            {
-              start: 0,
-              end: 100
-            }
+            { type: 'inside', xAxisIndex: allX },
+            { type: 'slider', xAxisIndex: allX }
         ],
-        series: seriesData,
+        series: series,
     };
-
-    //myChart.hideLoading();
-    // Display the chart using the configuration items and data just specified.
     myChart.setOption(option, true);
-
-    var echartSeriesNames = [];
-    option.series.forEach(element => echartSeriesNames.push(element.name));
-
-    addRuleOfEChartsParameters(mainID, echartSeriesNames);
+    addRuleOfEChartsParameters(mainID);
 }

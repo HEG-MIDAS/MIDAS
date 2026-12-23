@@ -230,7 +230,7 @@ function manageBadges(){
     // Managing badges for the stations
     for (let i = 0; i < stationsMap.length; i++) {
         let badgeStation = document.createElement("span");
-        badgeStation.innerHTML = stationsMap[i].name;
+        badgeStation.textContent = stationsMap[i].name;
         badgeStation.classList.add('badge', 'bg-primary');
         badgeStation.setAttribute("onclick", "".concat("openSelectionMenuBadge(`", stationsMap[i].slug,"`,`", stationsMap[i].name,"`)"));
         badgesElement.appendChild(badgeStation);
@@ -239,7 +239,7 @@ function manageBadges(){
     // Managing badges for the parameters
     for (let i = 0; i < parametersMap.length; i++) {
         let badgeParameter = document.createElement("span");
-        badgeParameter.innerHTML = parametersMap[i].name;
+        badgeParameter.textContent = parametersMap[i].name;
         badgeParameter.classList.add('badge', 'bg-secondary');
         badgesElement.appendChild(badgeParameter);
     }
@@ -330,10 +330,9 @@ function manageStation(stationSlug, stationName){
 }
 
 
-// Handles format the json body to send via the POST method to get the data requested
+// Request the data of the map selection: {data} or {error} (undefined if the selection is incomplete)
 function requestMapData(lastStartingDate, lastEndingDate, sources, stations, parameters){
-    // Hide the error message if it's not already hidden
-    document.getElementById("error-dashboard-message").hidden = true;
+    showDashboardError(null, 'map');
     // Create loader icon
     const loader = document.getElementById('loaderMap');
     if (myChart == null){
@@ -343,41 +342,11 @@ function requestMapData(lastStartingDate, lastEndingDate, sources, stations, par
         loader.classList.add("loader-with-main");
         document.getElementById('mainMap').classList.add("opacity-low");
     }
-
-
-    // Check the dates of start and end are filled and that there is at least one element selected for source, station, and parameter
-    // to be able to send the request
     if (lastStartingDate != '' && lastEndingDate != '' && sources.length > 0 && stations.length > 0 && parameters.length > 0) {
-        
-        // Formatting dates for request
-        var startingDate = new Date(lastStartingDate);
-        var startingDateString = startingDate.getFullYear() +"-"+ (startingDate.getMonth()+1) +"-"+ startingDate.getDate() + " " + startingDate.getHours() + ":" + startingDate.getMinutes() + ":" + startingDate.getSeconds();
-        var endingDate = new Date(lastEndingDate);
-        var endingDateString = endingDate.getFullYear() +"-"+ (endingDate.getMonth()+1) +"-"+ endingDate.getDate() + " " + endingDate.getHours() + ":" + endingDate.getMinutes() + ":" + endingDate.getSeconds();
-
-        // Construct the json body of the POST method
-        options = {'sources': sources, 'stations': stations, 'parameters': parameters, 'starting_date': startingDateString, 'ending_date': endingDateString}
+        options = {'sources': sources, 'stations': stations, 'parameters': parameters,
+                   'starting_date': inputToUTC(lastStartingDate), 'ending_date': inputToUTC(lastEndingDate)};
         return requestDataFetch(options);
-
     }
-
-    // Promise.all([array_promises]).then((data) => {
-    //     // Remove loader icon
-    //     loader.className = '';
-    //     document.getElementById("main").className = '';
-    //     document.getElementById('main').classList.remove("opacity-low");
-    //     // If there is an error in the promises, display an error message in the dashboard, if not draw the chart
-    //     if (data.some((value) => {return (value[0]==undefined)})){
-    //         document.getElementById("error-dashboard-message").hidden = false;
-    //     } else {
-    //         if (displayData){
-    //             drawChart(data[0]);
-    //         }
-    //         else{
-    //             downloadData(data[0]);
-    //         }
-    //     }
-    // }).catch(e => {console.log(e); document.getElementById("error-dashboard-message").hidden = false;});
 }
 
 // Wait for elementId to contain in classList the class "show"
@@ -403,7 +372,7 @@ function manageLegendText(isOpen=false, parametersData=null){
             let elementListLegendHeader = document.createElement("li");
             let elementListLegendHeaderTitle = document.createElement("h6");
             elementListLegendHeaderTitle.classList.add("dropdown-header");
-            elementListLegendHeaderTitle.innerHTML = e.name;
+            elementListLegendHeaderTitle.textContent = e.name;
 
             elementListLegendHeader.appendChild(elementListLegendHeaderTitle);
             ulDivLegend.appendChild(elementListLegendHeader)
@@ -412,7 +381,7 @@ function manageLegendText(isOpen=false, parametersData=null){
             let elementListLegendTextInfo = document.createElement("p");
             elementListLegendTextInfo.classList.add("dropdown-item-text");
             if (e.infos != ""){
-                elementListLegendTextInfo.innerHTML = e.infos;
+                elementListLegendTextInfo.textContent = e.infos;
             }
             else {
                 elementListLegendTextInfo.innerHTML = "Aucune info disponible...";
@@ -465,7 +434,7 @@ function manageMapMenu(stationSlug=null, stationName=null, parametersData=null){
             noStations = false;
             for (let i = 0; i < stationsMap.length; i++) {
                 let btnStation = document.createElement("span");
-                btnStation.innerHTML = stationsMap[i].name;
+                btnStation.textContent = stationsMap[i].name;
                 btnStation.classList.add('btn', 'btn-primary');
                 btnStation.style = "pointer-events: none; margin-right: 0.5em; margin-bottom: 0.5em; padding-bottom: 7px;";
                 stationsNode.appendChild(btnStation);
@@ -476,7 +445,7 @@ function manageMapMenu(stationSlug=null, stationName=null, parametersData=null){
                 noParameters = false;
                 for (let i = 0; i < parametersMap.length; i++) {
                     let btnParameter = document.createElement("span");
-                    btnParameter.innerHTML = parametersMap[i].name;
+                    btnParameter.textContent = parametersMap[i].name;
                     btnParameter.classList.add('btn', 'btn-secondary');
                     btnParameter.style = "pointer-events: none; margin-right: 0.5em; margin-bottom: 0.5em;";
                     parametersNode.appendChild(btnParameter);
@@ -548,7 +517,7 @@ function manageMapMenu(stationSlug=null, stationName=null, parametersData=null){
     else{
         // Creates a button like containing the name of the current station
         let btnStation = document.createElement("span");
-        btnStation.innerHTML = stationName;
+        btnStation.textContent = stationName;
         btnStation.classList.add('btn', 'btn-primary');
         btnStation.id = stationSlug;
         btnStation.style = "pointer-events: none; margin-bottom: 0.5em;";
@@ -569,7 +538,7 @@ function manageMapMenu(stationSlug=null, stationName=null, parametersData=null){
 
         for (let i = 0; i < parametersData.length; i++) {
             let btnParameter = document.createElement("button");
-            btnParameter.innerHTML = parametersData[i].name;
+            btnParameter.textContent = parametersData[i].name;
             if (parametersMap.some(e => e.slug === parametersData[i].slug)){
                 btnParameter.classList.add('btn', 'btn-secondary', 'list-burger');
             }
@@ -717,7 +686,7 @@ function searchBarStations(valueOfSearchBar){
             resultsFilter.forEach(result => {
                 const listElement = document.createElement("li");
                 listElement.classList.add("list-group-item", "listElementSelection");
-                listElement.innerHTML = result.name.concat(" - ", result.slug);
+                listElement.textContent = result.name.concat(" - ", result.slug);
                 listElement.setAttribute("onclick", "".concat("openSelectionMenuBadge(`", result.slug,"`,`", result.name,"`)"))
                 cardResultsList.appendChild(listElement);
             });
@@ -803,9 +772,13 @@ const myInput = document.getElementById('displayButton')
 
 myModalEl.addEventListener('shown.bs.modal', async event => {
     myInput.focus()
-    let jsonData = await requestMapData(lastStartingDateMap, lastEndingDateMap, sourcesMap, stationsMap.map(e => e.slug), parametersMap.map(e => e.slug));
-    var jsonDataFormatted = formatDataJSON(lastStartingDateMap.toString().replace("T", " ") + ":00", lastEndingDateMap.toString().replace("T", " ") + ":00", [jsonData])
-    drawChart(jsonDataFormatted, "mainMap");
+    const result = await requestMapData(lastStartingDateMap, lastEndingDateMap, sourcesMap, stationsMap.map(e => e.slug), parametersMap.map(e => e.slug));
+    if (result && result.error) {
+        showDashboardError(result.error, 'map');
+    }
+    else if (result) {
+        drawChart([{number: 1, start: new Date(lastStartingDateMap), end: new Date(lastEndingDateMap), data: result.data}], "mainMap");
+    }
     // Remove loader icon
     const loader = document.getElementById('loaderMap');
     loader.className = '';

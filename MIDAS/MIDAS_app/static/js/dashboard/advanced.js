@@ -6,58 +6,61 @@
 // Elements Dashboard Selection
 //////////////////////////////////////////////////////////////////////////////////////
 
-// Handles format the json body to send via the POST method to get the data requested
+// Selections of the filters that are complete: [{number, start, end, options}]
+function completeFilters(){
+    const filters = [];
+    for (let cnt = 0; cnt < arrayCurrentIdx.length; cnt++) {
+        const startValue = document.getElementById('startingDate'+arrayCurrentIdx[cnt].toString()).value;
+        const endValue = document.getElementById('endingDate'+arrayCurrentIdx[cnt].toString()).value;
+        // Dates filled and at least one source, station and parameter selected
+        if (startValue != '' && endValue != '' && sources[cnt].length > 0 && stations[cnt].length > 0 && parameters[cnt].length > 0) {
+            filters.push({
+                number: cnt + 1,
+                start: new Date(startValue),
+                end: new Date(endValue),
+                // dates are typed in local time and sent in UTC
+                options: {'sources': sources[cnt], 'stations': stations[cnt], 'parameters': parameters[cnt],
+                          'starting_date': inputToUTC(startValue), 'ending_date': inputToUTC(endValue)}
+            });
+        }
+    }
+    return filters;
+}
+
+// Draw (displayData) or download the data of the filters; the requests of the filters run in parallel
 async function requestData(displayData = true){
-    // Hide the error message if it's not already hidden
-    document.getElementById("error-dashboard-message").hidden = true;
-    // Create loader icon
-    var loader = document.getElementById('loader');
-    if (myChart == null){
-        loader.classList.add("loader");
+    showDashboardError(null);
+    const filters = completeFilters();
+    if (filters.length == 0) {
+        return;
+    }
+    // Loader icon
+    const loader = document.getElementById('loader');
+    const main = document.getElementById('mainAdvanced');
+    loader.classList.add(myChart == null ? "loader" : "loader-with-main");
+    main.classList.add("opacity-low");
+
+    const label = filter => filters.length > 1 ? 'Filtre ' + filter.number + ' : ' : '';
+    let errors = [];
+    if (displayData) {
+        const results = await Promise.all(filters.map(filter => requestDataFetch(filter.options)));
+        errors = results.map((result, i) => result.error ? label(filters[i]) + result.error : null).filter(Boolean);
+        if (errors.length == 0) {
+            main.classList.remove("d-none");
+            drawChart(filters.map((filter, i) => ({...filter, data: results[i].data})), 'mainAdvanced');
+        }
     }
     else {
-        loader.classList.add("loader-with-main");
-        document.getElementById('mainAdvanced').classList.add("opacity-low");
+        // Hourly values, computed by the server (the chart may show daily values)
+        const messages = await Promise.all(filters.map(filter =>
+            downloadDataFetch(filter.options, 'gexplore_filtre' + filter.number + '.csv')));
+        errors = messages.map((message, i) => message ? label(filters[i]) + message : null).filter(Boolean);
     }
-    
-    var array_promises = [];
-    for (var cnt=0; cnt < arrayCurrentIdx.length; cnt++) {
-        var startingDateValue = document.getElementById('startingDate'+arrayCurrentIdx[cnt].toString()).value;
-        var endingDateValue = document.getElementById('endingDate'+arrayCurrentIdx[cnt].toString()).value;
-        // Check the dates of start and end are filled and that there is at least one element selected for source, station, and parameter
-        // to be able to send the request
-        if (startingDateValue != '' && endingDateValue != '' && sources[cnt].length > 0 && stations[cnt].length > 0 && parameters[cnt].length > 0) {
-            // Format dates
-            var startingDate = new Date(startingDateValue);
-            var startingDateString = startingDate.getFullYear() +"-"+ (startingDate.getMonth()+1) +"-"+ startingDate.getDate() + " " + startingDate.getHours() + ":" + startingDate.getMinutes() + ":" + startingDate.getSeconds();
-            var endingDate = new Date(endingDateValue);
-            var endingDateString = endingDate.getFullYear() +"-"+ (endingDate.getMonth()+1) +"-"+ endingDate.getDate() + " " + endingDate.getHours() + ":" + endingDate.getMinutes() + ":" + endingDate.getSeconds();
-
-            // Construct the json body of the POST method
-            options = {'sources': sources[cnt], 'stations': stations[cnt], 'parameters': parameters[cnt], 'starting_date': startingDateString, 'ending_date': endingDateString}
-            let promise = await requestDataFetch(options);
-            array_promises.push(promise);
-        }
-    };
-
-    Promise.all([array_promises]).then((data) => {
-        // Remove loader icon
-        loader.className = '';
-        document.getElementById("mainAdvanced").className = '';
-        document.getElementById('mainAdvanced').classList.remove("opacity-low");
-        // If there is an error in the promises, display an error message in the dashboard, if not draw the chart
-        if (data.some((value) => {return (value[0]==undefined)})){
-            document.getElementById("error-dashboard-message").hidden = false;
-        } else {
-            if (displayData){
-                var jsonData = formatDataJSON(startingDateString, endingDateString, data[0])
-                drawChart(jsonData, 'mainAdvanced');
-            }
-            else{
-                downloadData(jsonData);
-            }
-        }
-    }).catch(e => {console.log(e); document.getElementById("error-dashboard-message").hidden = false;});
+    loader.className = '';
+    main.classList.remove("opacity-low");
+    if (errors.length > 0) {
+        showDashboardError(errors.join(' — '));
+    }
 }
 
 // Modify the properties of the accordeon component to be always open or not in function of the dedicated box

@@ -161,10 +161,8 @@ function requestParameters(options, idx){
             accDiv.appendChild(accInf);
             accordionParameters.appendChild(accDiv);
 
-            // Activate the popovers created
-            [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]')).map(function (tE) {
-                return new bootstrap.Popover(tE, {trigger: 'hover focus'});
-            });
+            // Activate the popover of this button only (the old loop created one more popover on every button at each parameter)
+            new bootstrap.Popover(accInf, {trigger: 'hover focus'});
 
             // Add slug of the current paramter to our current parameter array
             parametersSlug.push(jsonData[i]['slug'])
@@ -198,24 +196,62 @@ function requestParameters(options, idx){
     });
 }
 
-// Request data from the sources, stations, parameters, and date selected
-async function requestDataFetch(options){
-    return fetch('/request-data-dashboard/',{
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': csrf,
-        },
-        body: JSON.stringify(
-            options
-        )
-    })
-    .then(function(response) {
-        // Error (400, 429...) : undefined, the dashboard shows its error message
-        if (!response.ok) {
-            throw new Error('request-data-dashboard: ' + response.status);
+// Error message of a failed dashboard request (400 invalid selection, 429 too many requests...)
+async function responseError(response) {
+    try {
+        const body = await response.json();
+        if (body && body.error) {
+            return body.error;
         }
-        return response.json();
-    }).catch(error => console.log(error));
+    } catch (error) {}
+    return response.status == 429 ? 'Trop de requêtes : réessayez dans quelques secondes.' : 'Erreur du serveur (' + response.status + ')';
+}
+
+// Request data from the sources, stations, parameters, and date selected
+// Returns {data} (format: MIDAS_api.data.dashboard_series) or {error: message}
+async function requestDataFetch(options){
+    try {
+        const response = await fetch('/request-data-dashboard/', {
+            method: 'POST',
+            headers: {'X-CSRFToken': csrf},
+            body: JSON.stringify(options)
+        });
+        if (!response.ok) {
+            return {error: await responseError(response)};
+        }
+        return {data: await response.json()};
+    } catch (error) {
+        console.log(error);
+        return {error: 'Le serveur ne répond pas : vérifiez votre connexion.'};
+    }
+}
+
+// Download the hourly data of a selection as a CSV file. Returns an error message or null.
+async function downloadDataFetch(options, fallbackName){
+    try {
+        const response = await fetch('/download-data-dashboard/', {
+            method: 'POST',
+            headers: {'X-CSRFToken': csrf},
+            body: JSON.stringify(options)
+        });
+        if (!response.ok) {
+            return await responseError(response);
+        }
+        const blob = await response.blob();
+        const match = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '');
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = match ? match[1] : fallbackName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        return null;
+    } catch (error) {
+        console.log(error);
+        return 'Le serveur ne répond pas : vérifiez votre connexion.';
+    }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////

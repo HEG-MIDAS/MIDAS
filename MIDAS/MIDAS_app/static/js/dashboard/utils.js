@@ -6,18 +6,6 @@
 // Some utils functions
 //////////////////////////////////////////////////////////////////////////////////////
 
-function animateChevron(){
-    var btn = document.getElementById("echartsParametersCollapse");
-    if (btn.getAttribute('aria-expanded') == "true") {
-        btn.classList.remove("echartsParametersCollapseOff")
-        btn.classList.add("echartsParametersCollapseOn")
-    }
-    else {
-        btn.classList.remove("echartsParametersCollapseOn")
-        btn.classList.add("echartsParametersCollapseOff")
-    }
-}
-
 function deleteSmoothlyAlertDiv(){
     $('.divAlert:last').fadeOut(500, function(){
         $('.divAlert:last').remove();
@@ -28,57 +16,13 @@ function deleteSmoothlyAlertDiv(){
 }
 
 //////////////////////////////////////////////////////////////////////////////////////
-// Manage the download of the data
+// Error message of the dashboard ('advanced' view or 'map' modal); null hides it
 //////////////////////////////////////////////////////////////////////////////////////
 
-function downloadData(JSONDataToCSV) {
-   
-    for (var elementNumber in JSONDataToCSV) {
-        var CSVHeader = []
-        var data = []
-        if (JSONDataToCSV.hasOwnProperty(elementNumber)) {
-            for (var source in JSONDataToCSV[elementNumber]) {
-                if (JSONDataToCSV[elementNumber].hasOwnProperty(source)) {
-                    for (var station in JSONDataToCSV[elementNumber][source]) {
-                        if (JSONDataToCSV[elementNumber][source].hasOwnProperty(station)) {
-                            for (var parameter in JSONDataToCSV[elementNumber][source][station]) {
-                                if (JSONDataToCSV[elementNumber][source][station].hasOwnProperty(parameter)) {
-                                    // If the header is empty
-                                    if (CSVHeader.length == 0){
-                                        // Create header with date and combination of source-station-parameter as name for the data
-                                        CSVHeader = ["date", source+"-"+station+"-"+parameter];
-                                        // Copy the 2d array
-                                        data = JSONDataToCSV[elementNumber][source][station][parameter]
-                                    }
-                                    else {
-                                        CSVHeader.push(source+"-"+station+"-"+parameter)
-                                        // Extract only the value of the parameter from the 2d array and create a new array
-                                        var dataParameter = JSONDataToCSV[elementNumber][source][station][parameter].map(a => a[1]).flat(1)
-                                        // Add new value to already existing data
-                                        for (let i = 0; i < data.length; i++) {
-                                            data[i].push(dataParameter[i]);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            let csv = CSVHeader.map(val => `'${val}'`).join(",")+"\n";
-            for (let i = 0; i < data.length; i++) {
-                csv += (data[i].map(val => `'${val}'`).join(",")+"\n");
-            }
-            let csvContent = "data:text/csv;charset=utf-8," + csv
-            var encodedUri = encodeURI(csvContent);
-            var link = document.createElement("a");
-            link.setAttribute("href", encodedUri);
-            link.setAttribute("download", "DataDashboard_Filter"+(parseInt(elementNumber)+1)+"_"+new Date()+".csv");
-            document.body.appendChild(link); // Required for FF
-
-            link.click();
-        }
-    }
+function showDashboardError(message, view = 'advanced') {
+    const element = document.getElementById(view == 'map' ? 'error-dashboard-message-map' : 'error-dashboard-message');
+    element.textContent = message || '';
+    element.hidden = !message;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -206,98 +150,4 @@ function removeResearch(e, idx){
         document.getElementById("addResearchButton").removeAttribute("disabled");
     }
     document.getElementById("addResearchButton").innerHTML = "Ajouter une recherche ("+(document.querySelectorAll("[id^='accordionDashboard']").length-1)+"/"+NBMAXPARALLELSEARCHS+`) <i class="fa-solid fa-circle-plus"></i>`;
-}
-
-// Check the data output. Used for debugging purposes.
-function checkDataOutput(dataFormatted, lastStartingDateMap, lastEndingDateMap){
-    console.log("Checking data output")
-    previousDate = Date.parse(lastStartingDateMap)
-    lastEndingDate = Date.parse(lastEndingDateMap)
-    for (let i = 0; i < dataFormatted.length-1; i++) {
-        if ((Date.parse(dataFormatted[i][0]) + 3600000) - Date.parse(dataFormatted[i+1][0]) != 0){
-            console.log(dataFormatted[i][0])
-            console.log(Date.parse(dataFormatted[i][0]))
-            console.log(dataFormatted[i+1][0])
-        }
-    }
-}
-
-// Check the data output. Used for debugging purposes.
-function checkGapBeginning(dataFormatted1, dataFormatted2){
-    console.log("Checking gap beginning")
-    for (let i = 0; i < dataFormatted1.length-1; i++) {
-        if (dataFormatted1[i][0] != dataFormatted2[i][0]){
-            console.log(dataFormatted1[i][0])
-            console.log(Date.parse(dataFormatted1[i][0]))
-
-            console.log(dataFormatted2[i][0])
-            console.log(Date.parse(dataFormatted2[i][0]))
-            break
-        }
-    }
-}
-
-// Format data from JSON to expected format.
-// Iterate over the JSON object and then the sources -> stations -> parameters and fill the data if there is missed dates.
-function formatDataJSON(lastStartingDateMap, lastEndingDateMap, jsonData){
-    var lastEndingDate = Date.parse(lastEndingDateMap)
-    for (let i = 0; i < jsonData.length; i++) {
-        var sourceFormatted = {}
-        for (var source in jsonData[i]) {
-            var stationFormatted = {}
-            for (var station in jsonData[i][source]) {
-                var parameterFormatted = {}
-                for (var parameter in jsonData[i][source][station]) {
-                    var previousDate = Date.parse(lastStartingDateMap)
-                    var dataFormatted = []
-                    var cDate = Date.parse(jsonData[i][source][station][parameter][0][0])
-                    if (previousDate < cDate) {
-                        var dateOb = new Date(previousDate)
-                        dataFormatted.push([dateOb.toLocaleString("sv-SE"), ""])
-                    }
-                    for (let j = 0; j < jsonData[i][source][station][parameter].length; j++) {
-                        cDate = Date.parse(jsonData[i][source][station][parameter][j][0])
-                        while ((previousDate + 3600000) < cDate) {
-                            previousDate = previousDate + 3600000
-                            dateOb = new Date(previousDate)
-                            if (parseInt(dateOb.toLocaleString("sv-SE")[12]) - parseInt(dataFormatted[dataFormatted.length-1][0][12]) == 2) {
-                                var tmp = dateOb.toLocaleString("sv-SE")
-                                tmp = tmp.slice(0, 12) + '2' + tmp.slice(13)
-                                dataFormatted.push([tmp, ""])
-                                dataFormatted.push([dateOb.toLocaleString("sv-SE"), ""])
-                            }
-                            else if (dateOb.toLocaleString("sv-SE") == dataFormatted[dataFormatted.length-1][0]) {
-                                continue
-                            }
-                            else {
-                                dataFormatted.push([dateOb.toLocaleString("sv-SE"), ""])
-                            }
-                        }
-                        dataFormatted.push(jsonData[i][source][station][parameter][j])
-                        previousDate = cDate
-                    }
-                    while ((previousDate + 3600000) < lastEndingDate) {
-                        dateOb = new Date(previousDate + 3600000)
-                        if (parseInt(dateOb.toLocaleString("sv-SE")[12]) - parseInt(dataFormatted[dataFormatted.length-1][0][12]) == 2) {
-                            tmp = dateOb.toLocaleString("sv-SE")
-                            tmp = tmp.slice(0, 12) + '2' + tmp.slice(13)
-                            dataFormatted.push([tmp, ""])
-                            dataFormatted.push([dateOb.toLocaleString("sv-SE"), ""])
-                        }
-                        else if (dateOb.toLocaleString("sv-SE") == dataFormatted[dataFormatted.length-1][0]) {
-                            continue
-                        }
-                        else {
-                            dataFormatted.push([dateOb.toLocaleString("sv-SE"), ""])
-                        }
-                        previousDate = previousDate + 3600000;
-                    }
-                    parameterFormatted[parameter] = dataFormatted
-                }
-                stationFormatted[station] = parameterFormatted
-            }
-            sourceFormatted[source] = stationFormatted
-        }
-    }
-    return [sourceFormatted]
 }

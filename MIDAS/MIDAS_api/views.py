@@ -13,8 +13,8 @@ from MIDAS_app.source_status import SOURCES, unavailable_count
 from MIDAS_app.visits import log_visit
 from rest_framework import exceptions
 from rest_framework.throttling import BaseThrottle, UserRateThrottle,AnonRateThrottle
-from .data import search
-from .limits import parse_date, period_error, selection_error
+from .data import date_text, search, station_rows
+from .limits import parse_date, period_error, selection_error, volume_error
 
 
 class MidasTokenAuthentication(authentication.BaseAuthentication):
@@ -160,7 +160,7 @@ class SearchView(views.APIView):
         if(start_date != None and end_date != None):
             # Don't use the limit if both start and end date exists
             limitMax = None
-            error = period_error(start_date, end_date)
+            error = period_error(start_date, end_date) or volume_error(start_date, end_date, stations, parameters)
             if error:
                 return Response({"error": error}, status=400)
         # If only end date is giving, get <limit> from the end
@@ -170,7 +170,9 @@ class SearchView(views.APIView):
         elif(start_date != None and end_date == None):
             order = 'ASC'
 
-        found, error = search(sources, stations, parameters, start_date, end_date, limitMax, order == 'DESC')
+        start_text, end_text = date_text(start_date), date_text(end_date)
+        found, error = search(sources, stations, parameters,
+                              lambda folder, names: station_rows(folder, names, start_text, end_text, limitMax, order == 'DESC'))
         if error:
             return Response({"error": error}, status=400)
         results = {source: {station: dict(rows) for station, rows in found[source].items()} for source in found}

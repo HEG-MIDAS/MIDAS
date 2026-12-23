@@ -13,6 +13,9 @@ MAX_SOURCES = 10
 MAX_STATIONS = 8
 MAX_PARAMETERS = 8
 MAX_YEARS = 50
+# Volume d'une requête : stations × paramètres × années (une année horaire = 8 760 lignes).
+# 200 : par ex. 1 station et 4 paramètres sur 50 ans, ou 8 stations et 8 paramètres sur 3 ans.
+MAX_VOLUME = 200
 
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
@@ -49,6 +52,18 @@ def period_error(start, end):
             return "End Date smaller than start Date"
         if end - start > datetime.timedelta(days=366 * MAX_YEARS):
             return f"Période limitée à {MAX_YEARS} ans par requête"
+    return None
+
+
+def volume_error(start, end, stations, parameters):
+    """Message si la période est trop longue pour le nombre de stations et de paramètres demandés."""
+    if start is None or end is None:
+        return None
+    station_count, parameter_count = max(1, len(set(stations))), max(1, len(set(parameters)))
+    allowed = min(MAX_YEARS, MAX_VOLUME // (station_count * parameter_count))
+    if end - start > datetime.timedelta(days=366 * allowed):
+        return (f"Pour {station_count} station(s) et {parameter_count} paramètre(s), la période est limitée "
+                f"à {allowed} ans par requête")
     return None
 
 
