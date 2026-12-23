@@ -23,7 +23,7 @@ class DateSelection(forms.Form):
     def __init__(self, *args, **kwargs):
         super(DateSelection, self).__init__(*args, **kwargs)
         for visible in self.visible_fields():
-            visible.field.widget.attrs['class'] = 'form-control'
+            visible.field.widget.attrs['class'] = 'input w-full'
 
 class TokenForm(forms.ModelForm):
     EXPIRATION = [
@@ -41,9 +41,9 @@ class TokenForm(forms.ModelForm):
         super(TokenForm, self).__init__(*args, **kwargs)
         for visible in self.visible_fields():
             if(isinstance(visible.field.widget,django.forms.widgets.Select)):
-                visible.field.widget.attrs['class'] = 'form-select'
+                visible.field.widget.attrs['class'] = 'select w-full'
             elif(isinstance(visible.field.widget,django.forms.widgets.TextInput)):
-                visible.field.widget.attrs['class'] = 'form-control'
+                visible.field.widget.attrs['class'] = 'input w-full'
 
     class Meta:
         model = Token

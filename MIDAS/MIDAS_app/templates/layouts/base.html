@@ -1,69 +1,54 @@
-{% load assets %}
-{% load i18n %}
-{% load static %}
-
-<!DOCTYPE html>
-<html lang="fr">
+{% load assets %}<!DOCTYPE html>
+<html lang="fr" data-theme="clair">
 <head>
     <meta charset="utf-8">
     <title>{% block title %}GExplore{% endblock %}</title>
-    <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Données climatiques et hydrologiques du Grand Genève : carte des stations, graphiques et API.">
     <meta property="og:title" content="GExplore">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="{{request.build_absolute_uri}}">
-    <meta property="og:description" content="Project de collecte et d'analyse de données météorologiques">
-    <meta content="#B593C0" data-react-helmet="true" name="theme-color" />
+    <meta property="og:url" content="{{ request.build_absolute_uri }}">
+    <meta property="og:description" content="Données climatiques et hydrologiques du Grand Genève">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#151f27" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
     <link rel="manifest" href="/static/site.webmanifest">
-    <link rel="mask-icon" href="/static/safari-pinned-tab.svg" color="#5bbad5">
-    <meta name="msapplication-TileColor" content="#B593C0">
-    {% block css %}
-    <link rel="stylesheet" href="{% asset 'css/main.css' %}">
-    <link rel="stylesheet" href="/static/lib/bootstrap/css/bootstrap.min.css">
-    {% block extracss %}
-    {% endblock %}
-    {% endblock %}
-        {% block js%}
-            <script src="/static/lib/fontawesome/fontawesome.js" crossorigin="anonymous"></script>
-            <script src="/static/lib/bootstrap/js/bootstrap.bundle.js" crossorigin="anonymous"></script>
-            <script type="text/javascript">
-            window.onload = () => {
-                [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]')).map(function (tE) {
-                    return new bootstrap.Popover(tE, {trigger: 'focus'});
-                });
-                [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]')).map(function (tE) {
-                    return new bootstrap.Tooltip(tE);
-                });
-                if(document.querySelector("div.midas-container") != null)document.querySelector("div.midas-container").style["min-height"] = (window.innerHeight - (document.querySelector("nav.navbar").offsetHeight)-1)+"px"
+    <link rel="mask-icon" href="/static/safari-pinned-tab.svg" color="#0b6e8a">
+    <meta name="msapplication-TileColor" content="#0b6e8a">
+    <script>
+        // Thème appliqué avant l'affichage (pas d'éclair clair) : choix enregistré, sinon celui du système
+        (function () {
+            var theme = null;
+            try { theme = localStorage.getItem('gx-theme'); } catch (e) {}
+            if (theme !== 'clair' && theme !== 'sombre') {
+                theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'sombre' : 'clair';
             }
-            </script>
-        {% block extrajs%}
-        {% endblock %}
-        {% endblock %}
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <link rel="preload" href="/static/font/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{% asset 'css/gexplore.css' %}">
+    {% block extracss %}{% endblock %}
+    {% block extrajs %}{% endblock %}
 </head>
-{% block body %}
-    <body>
-        {% block body_header %}
-        {% include 'includes/navbar.html' %}
-        {% endblock %}
-
-        {% block body_alert %}
-            <div class="container-fluid justify-content-center mt-2">
-                <!-- <div class="alert alert-danger text-center balise-infos" role="alert">
-                    Site en construction !
-                </div> -->
-            </div>
-        {% endblock %}
-        {% block body_content %}
-            <div class="midas-container container-fluid">
-                <p>Hello there, my name's MIDAS!</p>
-            </div>
-        {% endblock %}
-        {% block body_footer %}
-        {% endblock %}
-    </body>
-{% endblock %}
+<body class="flex min-h-dvh flex-col {% block body_class %}{% endblock %}">
+    <a href="#contenu" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[2000] focus:rounded-lg focus:bg-base-100 focus:px-3 focus:py-2">Aller au contenu</a>
+    {% block body_header %}
+    {% include 'includes/navbar.html' %}
+    {% endblock %}
+    <main id="contenu" class="flex flex-1 flex-col">
+        {% block body_content %}{% endblock %}
+    </main>
+    {% block body_footer %}
+    {% include 'includes/footer.html' %}
+    {% endblock %}
+    {% if user.is_authenticated %}
+    {# Cible des boutons « Déconnexion » (menu du compte, pages de connexion) : Django 5 exige un POST #}
+    <form id="logout-form" method="post" action="{% url 'logout' %}" hidden>{% csrf_token %}</form>
+    {% endif %}
+    <script src="{% asset 'js/site.js' %}"></script>
+    {% block endjs %}{% endblock %}
+</body>
 </html>

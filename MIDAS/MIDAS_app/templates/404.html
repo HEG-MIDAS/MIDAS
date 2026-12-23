@@ -1,7 +1,11 @@
 {% extends 'layouts/base.html' %}
+{% load icons %}
+{% block title %}Page introuvable — GExplore{% endblock %}
 {% block body_content %}
-<div class="midas-container container-fluid">
-    <div class="h1">Erreur 404</div>
-    <div><a href="/">Retour à la page d'accueil</a></div>
+<div class="gx-page flex flex-1 flex-col items-start justify-center gap-4">
+    <p class="gx-label">Erreur 404</p>
+    <h1 class="gx-title">Page introuvable</h1>
+    <p class="max-w-xl text-muted">L'adresse demandée n'existe pas ou a changé.</p>
+    <a href="/" class="btn btn-primary mt-2">{% icon 'arrow-left' 17 %} Retour à la carte</a>
 </div>
 {% endblock %}

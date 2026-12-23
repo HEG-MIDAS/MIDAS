@@ -1,59 +1,26 @@
 {% extends 'layouts/base.html' %}
-{% load assets %}
-{% block extracss%}
-<link rel="stylesheet" href="{% asset 'css/registration.css' %}">
-{% endblock %}
-{% block js%}
-<script src="/static/lib/fontawesome/fontawesome.js" crossorigin="anonymous"></script>
-<script src="/static/lib/bootstrap/js/bootstrap.bundle.js" crossorigin="anonymous"></script>
-<script type="text/javascript">
-    window.onload = () => {
-        [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]')).map(function (tE) {
-            return new bootstrap.Tooltip(tE)
-        })
-        if(document.querySelector("div.midas-registration-container") != null)document.querySelector("div.midas-registration-container").style["min-height"] = (window.innerHeight - (document.querySelector("nav.navbar").offsetHeight)-1)+"px"
-        document.querySelector("body").className += "registration-body"
-    }
-</script>
-{% block extrajs%}
-{% endblock %}
-{% block body_alert %}
-{% endblock %}
-{% endblock %}
+{% load icons %}
+{% block title %}{% block registration_head %}Connexion{% endblock %} — GExplore{% endblock %}
 {% block body_content %}
-
-<div class="midas-registration-container container-fluid row align-items-center justify-content-center">
-    <div class="card col-sm-{% block registration_container-size %}4{% endblock%}">
-        <div class="box mt-5">
-            {% block registration_alert %}
-                {% if form.help_text %}
-                    <div class="alert alert-warning" role="alert">
-                        {{form.help_text|safe }}
-                    </div>
-                {% endif %}
-
-                {% if form.errors %}
-                {% for field,errors in form.errors.items %}
+<div class="flex flex-1 items-start justify-center bg-base-200 px-4 py-10 sm:items-center sm:py-16">
+    <div class="gx-card w-full max-w-md p-6 shadow-float sm:p-8">
+        <div class="mb-6 flex flex-col items-center gap-3 text-center">
+            {% include 'includes/logo.html' with size=44 %}
+            <h1 class="font-display text-2xl font-bold text-strong">{% block registration_title %}Connexion{% endblock %}</h1>
+        </div>
+        {% block registration_alert %}
+            {% if form.errors %}
+            <div class="mb-5 flex flex-col gap-2">
+                {% for field, errors in form.errors.items %}
                     {% for v in errors %}
-                    <div class="col-sm-10 alert alert-danger d-flex justify-content-between" role="alert">
-                        <div>{{ v }}</div>
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
+                    <div class="alert alert-error alert-soft text-sm" role="alert">{% icon 'alert' %}<span>{{ v }}</span></div>
                     {% endfor %}
                 {% endfor %}
-                {% endif %}
-            {% endblock%}
-            <div class="mb-3 row">
-                <p class="h1 col-sm-12 text-center">{% block registration_title %}Connexion{% endblock %}</p>
             </div>
-            {% block registration_content %}
-            {% endblock%}
-            {% if user.is_authenticated %}
-            {# Cible des boutons "déconnecter" des pages de connexion (Django 5 : la déconnexion exige un POST) #}
-            <form id="logout-form" method="post" action="{% url 'logout' %}" class="d-none">{% csrf_token %}</form>
             {% endif %}
-        </div>
+        {% endblock %}
+        {% block registration_content %}
+        {% endblock %}
     </div>
 </div>
-
 {% endblock %}

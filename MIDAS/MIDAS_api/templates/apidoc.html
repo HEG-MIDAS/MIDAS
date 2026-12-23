@@ -1,52 +1,43 @@
 {% extends 'layouts/base.html' %}
+{% load assets %}
+{% block title %}Documentation API — GExplore{% endblock %}
 {% block extracss %}
 <link rel="stylesheet" type="text/css" href="/static/lib/swagger/css/swagger-ui.css" />
-<link rel="stylesheet" type="text/css" href="/static/css/apidoc.css" />
+<link rel="stylesheet" type="text/css" href="{% asset 'css/apidoc.css' %}" />
 {% endblock %}
 {% block extrajs %}
 <script src="/static/lib/swagger/js/swagger-ui-bundle.js"></script>
 {% endblock %}
 {% block body_content %}
-    <div class="midas-container container-fluid">
-        <div class="row w-100">
-            <div class="col-1"></div>
-            <div class="col-10">
-                <p class="h1">Documentation API</p>
-                <p>L'api de GExplore permet à n'importe qui de récupérer de manière simple les données climatologiques.</p>
-                <p>Toutefois, une limite est imposée aux personnes non authentifiées. Uniquement <b>100 requêtes par jour par utilisateur anonyme</b> peuvent être faite.</p>
-                <p>Une recherche de données porte sur <b>8 stations, 8 paramètres et 50 ans au plus</b>, avec stations × paramètres × années ≤ 200 (par exemple 1 station et 4 paramètres sur 50 ans, ou 8 stations et 8 paramètres sur 3 ans).</p>
-            </div>
-            <div class="col-1"></div>
-        </div>
-        <div class="row w-100">
-            <div class="col-1"></div>
-            <div class="col-10">
-                <h3>Autentification</h3>
-                <p>Pour vous authentifier sur l'api, vous devez générer un jeton API via
-                <a href="/manage-token/">cette page</a>. Il vous faut un compte sur le site : les comptes sont créés par l'équipe GExplore.</p>
-                <p>Vous l'utiliserez ensuite dans le header de votre requête sous la forme:
-                <code>Authorization: Midas &lt;nom d&apos;utilisateur&gt; &lt;jeton&gt;</code>.</p>
-            </div>
-            <div class="col-1"></div>
-        </div>
-        <div class="row w-100">
-            <div class="col-1"></div>
-            <div class="col-10">
-                <h3>Exemple</h3>
-                <p>Un fichier python est disponible <a href="/static/doc/api_call_python_example.py">ici</a> avec des exemples d'utilisation de l'api.</p>
-            </div>
-            <div class="col-1"></div>
-        </div>
-        <div class="row w-100">
-            <div class="col-1"></div>
-            <div class="col-10">
-                <h3>Routes</h3>
-                <p>L'url de base pour l'api est <a href="{% if request.is_secure %}https{% else %}http{% endif %}://{{ request.get_host }}">{{ request.get_host }}</a>.</p>
-                <div id="swagger-ui"></div>
-            </div>
-            <div class="col-1"></div>
-        </div>
+<div class="gx-page max-w-6xl">
+    <h1 class="gx-title">Documentation API</h1>
+    <p class="gx-lead">L'API de GExplore permet à chacun de récupérer simplement les données climatologiques.</p>
+
+    <div class="mt-8 grid gap-4 md:grid-cols-3">
+        <section class="gx-card p-5">
+            <h2 class="font-semibold">Limites</h2>
+            <p class="mt-2 text-sm leading-relaxed text-muted"><strong class="text-base-content">100 requêtes par jour</strong> pour un utilisateur anonyme.
+                Une recherche porte sur <strong class="text-base-content">8 stations, 8 paramètres et 50 ans au plus</strong>, avec stations × paramètres × années ≤ 200
+                (par exemple 1 station et 4 paramètres sur 50 ans, ou 8 stations et 8 paramètres sur 3 ans).</p>
+        </section>
+        <section class="gx-card p-5">
+            <h2 class="font-semibold">Authentification</h2>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Générez un jeton API sur <a href="/manage-token/">cette page</a> (les comptes sont créés par l'équipe GExplore),
+                puis envoyez-le dans l'en-tête de vos requêtes&nbsp;:</p>
+            <code class="mt-2 block rounded-lg bg-base-200 px-3 py-2 text-xs break-all">Authorization: Midas &lt;nom d&apos;utilisateur&gt; &lt;jeton&gt;</code>
+        </section>
+        <section class="gx-card p-5">
+            <h2 class="font-semibold">Exemple</h2>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Un <a href="/static/doc/api_call_python_example.py">fichier Python</a> montre des exemples d'utilisation de l'API.</p>
+            <p class="mt-2 text-sm leading-relaxed text-muted">Adresse de base : <a href="{% if request.is_secure %}https{% else %}http{% endif %}://{{ request.get_host }}">{{ request.get_host }}</a></p>
+        </section>
     </div>
+
+    <h2 class="mt-10 font-display text-xl font-bold text-strong">Routes</h2>
+    <div class="gx-swagger mt-4 overflow-hidden rounded-box border border-edge bg-white p-2 text-[#1b2733] sm:p-4">
+        <div id="swagger-ui"></div>
+    </div>
+</div>
     <script>
     const ui = SwaggerUIBundle({
         url: "/static/openapi-schema.yml",

@@ -1,5 +1,5 @@
 // Author : David Nogueiras Blanco
-// Last edition : 21.03.2024
+// Last edition : 23.12.2026
 // Project : MIDAS (HEG)
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -35,31 +35,24 @@ async function requestStations(options, idx){
         }
         // Create checkboxes for the stations in the request
         for (var i = 0; i < jsonData.length; i++) {
-            // Create div
-            const accDiv = document.createElement("div");
-            accDiv.className = "form-check form-check-inline";
-            // Create input
-            const accInp = document.createElement("input");
-            accInp.className = "form-check-input";
-            accInp.type = "checkbox";
+            const id = "flexCheck" + jsonData[i]['slug'] + idx.toString();
+            const label = element("label", "gx-check");
+            label.setAttribute("for", id);
+            const input = element("input", "checkbox checkbox-sm checkbox-primary");
+            input.type = "checkbox";
             // Define the value of the input with the slug of the source concatenate with the station's slug
-            accInp.value = jsonData[i]['source']['slug'].concat(" ", jsonData[i]['slug']);
-            accInp.id = "flexCheck" + jsonData[i]['slug']+idx.toString();
-            accInp.setAttribute('onclick', 'select_station(this, ' + idx.toString() + ')');
-            // Create label
-            const accLab = document.createElement("label");
-            accLab.className = "form-check-label";
-            accLab.setAttribute("for", "flexCheck" + jsonData[i]['slug']+idx.toString());
-            accLab.innerText = jsonData[i]['name'];
-            // Add childs
-            accDiv.appendChild(accInp);
-            accDiv.appendChild(accLab);
-            accordionStations.appendChild(accDiv);
+            input.value = jsonData[i]['source']['slug'].concat(" ", jsonData[i]['slug']);
+            input.id = id;
+            input.setAttribute('onclick', 'select_station(this, ' + idx.toString() + ')');
+            label.append(input, element("span", "gx-source-dot " + "gx-src-" + jsonData[i]['source']['slug']),
+                         element("span", "min-w-0 truncate", jsonData[i]['name']));
+            label.title = jsonData[i]['name'] + " — " + jsonData[i]['source']['name'];
+            accordionStations.appendChild(label);
 
             // Add slug of the station to our array that retrace all the station out of the request
             stationsSlug.push(jsonData[i]['slug'])
         }
-        
+
         // This part check the boxes that were previously selected and can still be
         // Check if there is stations selected
         if (index != -1 && stations[index].length > 0){
@@ -121,48 +114,27 @@ function requestParameters(options, idx){
         }
         // Create checkboxes for each parameter in the request
         for (var i = 0; i < jsonData.length; i++) {
-            // Create div
-            const accDiv = document.createElement("div");
-            accDiv.className = "form-check form-check-inline";
-            accDiv.title = jsonData[i]['infos'];
-            // Create input
-            const accInp = document.createElement("input");
-            accInp.className = "form-check-input";
-            accInp.type = "checkbox";
+            const id = "flexCheck" + jsonData[i]['slug'] + idx.toString();
+            const label = element("label", "gx-check");
+            label.setAttribute("for", id);
+            const input = element("input", "checkbox checkbox-sm checkbox-primary");
+            input.type = "checkbox";
             // Add value to parameter that contain the slugs of the source, station and parameter
-            accInp.value = jsonData[i]['source'].concat(" ", jsonData[i]['station']).concat(" ", jsonData[i]['slug']);
-            accInp.id = "flexCheck" + jsonData[i]['slug']+idx.toString();
-            accInp.setAttribute('onclick', 'select_parameter(this, ' + idx.toString() + ')');
-            // Create label
-            const accLab = document.createElement("label");
-            accLab.className = "form-check-label";
-            accLab.setAttribute("for", "flexCheck" + jsonData[i]['slug']+idx.toString());
-            accLab.innerText = jsonData[i]['name'];
-            // Create information bouton
-            const accInf = document.createElement("button");
-            accInf.type = "button";
-            accInf.className = "btn popover-btn";
-            accInf.setAttribute("data-bs-container", "body");
-            accInf.setAttribute("data-bs-toggle", "popover");
-            accInf.setAttribute("data-bs-trigger", "hover focus");
-            accInf.setAttribute("data-bs-placement", "top");
-            accInf.setAttribute("data-bs-html", "true");
-            accInf.setAttribute("title", jsonData[i]['infos'])
-            accInf.setAttribute("data-bs-content",
-                
-                "Source(s) : "+[...new Set(jsonData[i]['source'].split(","))].map(e => `<span class="badge bg-primary">`+e+`</span>`).join(' ')+"<br>"
-                +"Station(s) : "+[...new Set(jsonData[i]['station'].split(","))].map(e => `<span class="badge bg-primary">`+e+`</span>`).join(' ')+"<br>"
-                );
-            accInf.innerHTML = `<i class="fas fa-info-circle"></i>`;
-
-            // Happen children
-            accDiv.appendChild(accInp);
-            accDiv.appendChild(accLab);
-            accDiv.appendChild(accInf);
-            accordionParameters.appendChild(accDiv);
-
-            // Activate the popover of this button only (the old loop created one more popover on every button at each parameter)
-            new bootstrap.Popover(accInf, {trigger: 'hover focus'});
+            input.value = jsonData[i]['source'].concat(" ", jsonData[i]['station']).concat(" ", jsonData[i]['slug']);
+            input.id = id;
+            input.setAttribute('onclick', 'select_parameter(this, ' + idx.toString() + ')');
+            label.append(input, element("span", "min-w-0 truncate", jsonData[i]['name']));
+            // Information on the parameter: description, sources and stations that measure it
+            const sourcesText = [...new Set(jsonData[i]['source'].split(","))].join(", ");
+            const stationsText = [...new Set(jsonData[i]['station'].split(","))].join(", ");
+            label.title = (jsonData[i]['infos'] ? jsonData[i]['infos'] + "\n" : "") +
+                "Source(s) : " + sourcesText + "\nStation(s) : " + stationsText;
+            if (jsonData[i]['infos']) {
+                const info = icon("info", 14);
+                info.classList.add("text-muted");
+                label.appendChild(info);
+            }
+            accordionParameters.appendChild(label);
 
             // Add slug of the current paramter to our current parameter array
             parametersSlug.push(jsonData[i]['slug'])

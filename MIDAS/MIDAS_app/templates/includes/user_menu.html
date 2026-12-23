@@ -1,0 +1,12 @@
+{% load icons %}
+<li class="menu-title truncate normal-case">{% include 'includes/user_name.html' %}</li>
+<li><a href="/manage-favorite">{% icon 'star' 16 %} Favoris</a></li>
+<li><a href="/manage-token">{% icon 'key' 16 %} Jetons API</a></li>
+<li><a href="/manage-data">{% icon 'database' 16 %} Gestion des données</a></li>
+{% if user.is_superuser %}
+<li><a href="/admin">{% icon 'shield' 16 %} Administration</a></li>
+{% endif %}
+<li class="mt-1 border-t border-line pt-1">
+    {# formulaire #logout-form : layouts/base.html #}
+    <button type="submit" form="logout-form">{% icon 'log-out' 16 %} Déconnexion</button>
+</li>

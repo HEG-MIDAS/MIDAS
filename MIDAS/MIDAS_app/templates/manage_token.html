@@ -1,186 +1,144 @@
 {% extends 'layouts/base.html' %}
-{% load date %}
-{% block extrajs %}
-{% endblock %}
+{% load date icons %}
+{% block title %}Jetons API — GExplore{% endblock %}
 {% block body_content %}
 {% now "Y-m-d" as currdate %}
-<div id="additionnalAlertContainer" class="container-fluid row justify-content-center mt-2">
-</div>
-<div class="container-fluid row justify-content-center mt-2">
-    {% if token != None %}
-        <div class="col-sm-10 alert alert-success d-flex justify-content-between" role="alert">
-            <div>Votre token est <strong id="midasToken">{{token}}</strong> <i class="midas-icon midas-copy-icon fa-regular fa-copy" title="Copier le jeton" data-midas-copy="#midasToken"></i></div>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+<div class="gx-page max-w-3xl">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h1 class="gx-title">Jetons API</h1>
+            <p class="gx-lead">Un jeton authentifie vos appels à l'<a href="/api/doc/">API</a> : en-tête <code class="rounded bg-base-200 px-1.5 py-0.5 text-[0.9em]">Authorization: Midas &lt;nom d'utilisateur&gt; &lt;jeton&gt;</code>.</p>
         </div>
-    {% endif %}
-    {% if message != None %}
-        <div class="col-sm-10 alert alert-success d-flex justify-content-between" role="alert">
-            <div>{{message}}</div>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    {% endif %}
-    {% if form.help_text %}
-    <div class="col-sm-10 alert alert-warning d-flex justify-content-between" role="alert">
-        {{form.help_text|safe }}
+        <button type="button" class="btn btn-primary" data-gx-dialog="modalAddition">{% icon 'plus' 17 %} Nouveau jeton</button>
     </div>
-    {% endif %}
 
-    {% for error in form_errors %}
-        <div class="col-sm-10 alert alert-danger d-flex justify-content-between" role="alert">
-            <div>{{ error }}</div>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    {% endfor %}
-</div>
-<div class="midas-container container-fluid">
-    <div class="row w-100 mt-4">
-        <div class="col-1"></div>
-        <div class="col-10"><p class="h1">Jetons APIs</p></div>
-        <div class="col-1"></div>
-    </div>
-    <div class="d-flex w-100 flex-column align-items-center">
-        <div class="card" style="width: 20rem;">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <span>Vos jetons</span>
-                <i class="midas-icon fa-solid fa-circle-plus" title="Ajouter un jeton" data-bs-toggle="modal" data-bs-target="#modalAddition"></i>
+    <div class="mt-6 flex flex-col gap-3">
+        {% if token != None %}
+        <div class="alert alert-success alert-soft flex-wrap" role="alert" data-gx-dismissible>
+            {% icon 'circle-check' %}
+            <div class="min-w-0 flex-1">
+                <p class="font-semibold">Votre jeton : copiez-le maintenant, il ne sera plus affiché.</p>
+                <p class="mt-1 flex items-center gap-2"><code id="midasToken" class="min-w-0 rounded bg-base-100 px-2 py-1 font-mono text-sm break-all">{{ token }}</code>
+                    <button type="button" class="btn btn-ghost btn-xs btn-square" title="Copier le jeton" aria-label="Copier le jeton" data-midas-copy="#midasToken">{% icon 'copy' 16 %}</button></p>
             </div>
-            <ul class="list-group list-group-flush">
-                {% if list|length > 0 %}
-                {% for element in list  %}
-                <li class="list-group-item d-flex justify-content-between align-items-center">
-                    <div class="col-sm-5"><strong>{{ element.name }}</strong></div>
-                    {% compare element.expire_at currdate as compareResult %}
-                    <div class="col-sm-5 text-muted">{% if element.expire_at == None%}Pas d'expiration{% elif compareResult%}<span class="badge rounded-pill bg-danger">Expiré <i title="Actualiser le jeton" data-bs-name="{{element.name}}" class="midas-icon fa-solid fa-arrows-rotate" data-bs-toggle="modal" data-bs-target="#modalEdition"></i></span>{% else %}{{ element.expire_at }}{% endif %}</div>
-                    <div class="col-sm-2 text-end"><i title="Supprimer ce jeton" class="midas-delete-icon fa-solid fa-circle-xmark text-danger" data-bs-name="{{element.name}}" data-bs-slug="{{element.slug}}" data-bs-toggle="modal" data-bs-target="#modalDeletion"></i></div>
-                </li>
-                {% endfor %}
+            <button type="button" class="btn btn-ghost btn-sm btn-square" data-gx-dismiss aria-label="Fermer">{% icon 'x' 16 %}</button>
+        </div>
+        {% endif %}
+        {% if message != None %}
+        <div class="alert alert-success alert-soft" role="alert" data-gx-dismissible>
+            {% icon 'circle-check' %}<span class="flex-1">{{ message }}</span>
+            <button type="button" class="btn btn-ghost btn-sm btn-square" data-gx-dismiss aria-label="Fermer">{% icon 'x' 16 %}</button>
+        </div>
+        {% endif %}
+        {% if form.help_text %}
+        <div class="alert alert-warning alert-soft" role="alert">{{ form.help_text|safe }}</div>
+        {% endif %}
+        {% for error in form_errors %}
+        <div class="alert alert-error alert-soft" role="alert" data-gx-dismissible>
+            {% icon 'alert' %}<span class="flex-1">{{ error }}</span>
+            <button type="button" class="btn btn-ghost btn-sm btn-square" data-gx-dismiss aria-label="Fermer">{% icon 'x' 16 %}</button>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="gx-card mt-6">
+        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+            <h2 class="font-semibold">Vos jetons</h2>
+            <span class="rounded-full bg-soft px-2 py-0.5 text-xs font-semibold text-primary-text">{{ list|length }}</span>
+        </div>
+        <ul class="divide-y divide-line">
+            {% for element in list %}
+            {% compare element.expire_at currdate as compareResult %}
+            <li class="flex items-center gap-3 px-5 py-3">
+                <span class="text-muted">{% icon 'key' 18 %}</span>
+                <span class="min-w-0 flex-1 truncate font-semibold">{{ element.name }}</span>
+                {% if element.expire_at == None %}
+                <span class="text-sm text-muted">Pas d'expiration</span>
+                {% elif compareResult %}
+                <span class="gx-pill gx-pill-ko"><span class="gx-dot"></span>Expiré</span>
+                <button type="button" class="btn btn-ghost btn-sm btn-square" title="Renouveler le jeton" aria-label="Renouveler le jeton {{ element.name }}" data-gx-dialog="modalEdition" data-name="{{ element.name }}">{% icon 'refresh' 16 %}</button>
                 {% else %}
-                <li class="list-group-item">Aucun jeton crée</li>
+                <span class="text-sm text-muted">Expire le {{ element.expire_at }}</span>
                 {% endif %}
-            </ul>
-        </div>
+                <button type="button" class="btn btn-ghost btn-sm btn-square text-error" title="Supprimer ce jeton" aria-label="Supprimer le jeton {{ element.name }}" data-gx-dialog="modalDeletion" data-name="{{ element.name }}" data-slug="{{ element.slug }}">{% icon 'trash' 16 %}</button>
+            </li>
+            {% empty %}
+            <li class="px-5 py-8 text-center text-muted">Aucun jeton pour l'instant.</li>
+            {% endfor %}
+        </ul>
     </div>
 </div>
-<div class="modal fade" id="modalDeletion" tabindex="-1" aria-labelledby="modalDeletion" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="exampleModalLabel">Suppression</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                Souhaitez-vous supprimer ce jeton?
-            </div>
-            <div class="modal-footer">
-                <form class="modal-form" method="post" action="#">
-                    {% csrf_token %}
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Retour</button>
-                    <button type="submit" class="btn btn-danger">Supprimer</button>
-                </form>
-            </div>
-        </div>
+
+<dialog id="modalDeletion" class="modal" aria-labelledby="modalDeletionTitle">
+    <div class="modal-box">
+        <h2 id="modalDeletionTitle" class="text-lg font-bold">Supprimer le jeton</h2>
+        <p class="mt-2 text-muted">Les programmes qui utilisent ce jeton n'auront plus accès à l'API.</p>
+        <form class="modal-action" method="post" action="#">
+            {% csrf_token %}
+            <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Annuler</button>
+            <button type="submit" class="btn btn-error">Supprimer</button>
+        </form>
     </div>
-</div>
-<div class="modal fade" id="modalAddition" tabindex="-1" aria-labelledby="modalAddition" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="exampleModalLabel">Ajouter un jeton</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form class="modal-form" method="post" action="/manage-token/">
-                <div class="modal-body">
-                    {% csrf_token %}
-                    <label for="{{ form.starting_date.id_for_label }}">{{ form.name.label }} :</label>
-                    {{ form.name }}
-                    <br>
-                    <label for="{{ form.ending_date.id_for_label }}">{{ form.expire.label }} :</label>
-                    {{ form.expire }}
-                    <br>
-                </div>
-                <div class="modal-footer">
+    <form method="dialog" class="modal-backdrop"><button>Fermer</button></form>
+</dialog>
 
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Retour</button>
-                    <button type="submit" class="btn btn-primary">Ajouter</button>
-                </div>
-            </form>
-
+<dialog id="modalAddition" class="modal" aria-labelledby="modalAdditionTitle">
+    <form class="modal-box flex flex-col gap-4" method="post" action="/manage-token/">
+        {% csrf_token %}
+        <h2 id="modalAdditionTitle" class="text-lg font-bold">Nouveau jeton</h2>
+        <label class="flex flex-col gap-1.5 text-sm font-medium">{{ form.name.label }}
+            {{ form.name }}
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-medium">{{ form.expire.label }}
+            {{ form.expire }}
+        </label>
+        <div class="modal-action mt-2">
+            <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Annuler</button>
+            <button type="submit" class="btn btn-primary">Créer</button>
         </div>
-    </div>
-</div>
-<div class="modal fade" id="modalEdition" tabindex="-1" aria-labelledby="modalEdition" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="exampleModalLabel">Actualiser un jeton</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form class="modal-form" method="post" action="/manage-token/">
-                <div class="modal-body">
-                    {% csrf_token %}
-                    <label for="{{ form.starting_date.id_for_label }}">{{ form.name.label }} :</label>
-                    {{ form.name }}
-                    <br>
-                    <label for="{{ form.ending_date.id_for_label }}">{{ form.expire.label }} :</label>
-                    {{ form.expire }}
-                    <br>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Retour</button>
-                    <button type="submit" class="btn btn-primary">Actualiser</button>
-                </div>
-            </form>
+    </form>
+    <form method="dialog" class="modal-backdrop"><button>Fermer</button></form>
+</dialog>
 
+<dialog id="modalEdition" class="modal" aria-labelledby="modalEditionTitle">
+    <form class="modal-box flex flex-col gap-4" method="post" action="/manage-token/">
+        {% csrf_token %}
+        <h2 id="modalEditionTitle" class="text-lg font-bold">Renouveler le jeton</h2>
+        <label class="flex flex-col gap-1.5 text-sm font-medium">{{ form.name.label }}
+            <input type="text" name="name" class="input w-full" readonly data-gx-name>
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-medium">{{ form.expire.label }}
+            <select name="expire" class="select w-full">
+                {% for value, label in form.fields.expire.widget.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+        <div class="modal-action mt-2">
+            <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Annuler</button>
+            <button type="submit" class="btn btn-primary">Renouveler</button>
         </div>
-    </div>
-</div>
-<script type="text/javascript">
-    let deleteModal = document.getElementById('modalDeletion')
-    deleteModal.addEventListener('show.bs.modal', function (event) {
-        let button = event.relatedTarget
-        let name = button.getAttribute('data-bs-name')
+    </form>
+    <form method="dialog" class="modal-backdrop"><button>Fermer</button></form>
+</dialog>
 
-        let modalTitle = deleteModal.querySelector('.modal-title')
-        let modalForm = deleteModal.querySelector('.modal-form')
-
-        modalForm.action=`/delete-token/${button.getAttribute('data-bs-slug')}`
-        modalTitle.textContent = `Supprimer le jeton "${name}"`
-    })
-    let editModal = document.getElementById('modalEdition')
-    editModal.addEventListener('show.bs.modal', function (event) {
-        let button = event.relatedTarget
-        let name = button.getAttribute('data-bs-name')
-
-        let modalTitle = editModal.querySelector('.modal-title')
-        let modalNameInput = editModal.querySelector('#id_name')
-        modalTitle.textContent = `Actualiser le jeton "${name}"`
-        modalNameInput.value = name
-        modalNameInput.readOnly=true
-    })
-    document.querySelectorAll('.midas-copy-icon').forEach((e)=>{
-        let copyElem = e.dataset.midasCopy
-        e.addEventListener("click",_=>{
-            navigator.clipboard.writeText(document.querySelector(copyElem).innerText);
-            let ct = document.querySelector("#additionnalAlertContainer")
-
-            let createdTokenalerts = ct.querySelectorAll('div#createdTokenAlert')
-            if (createdTokenalerts.length == 0){
-                let div = document.createElement('div')
-                div.id = "createdTokenAlert"
-                div.className = "col-sm-10 alert alert-primary d-flex justify-content-between fade show"
-                div.innerHTML = `<div><span id="createdTokenBadge" class="badge bg-primary rounded-pill d-none">1</span> Jeton copié</div> <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>`
-
-                ct.appendChild(div)
-            }else{
-                createdTokenalerts.forEach((item) => {
-                    let createdTokenBadge = item.querySelector('span#createdTokenBadge')
-                    createdTokenBadge.className="badge bg-primary rounded-pill"
-                    createdTokenBadge.innerHTML = parseInt(createdTokenBadge.innerHTML) + 1
-                });
-
-            }
-
-        })
-    })
+<script>
+    document.getElementById('modalDeletion').addEventListener('gx-open', function (event) {
+        const button = event.detail;
+        this.querySelector('#modalDeletionTitle').textContent = 'Supprimer le jeton « ' + button.dataset.name + ' »';
+        this.querySelector('form[method=post]').action = '/delete-token/' + encodeURIComponent(button.dataset.slug);
+    });
+    document.getElementById('modalEdition').addEventListener('gx-open', function (event) {
+        const name = event.detail.dataset.name;
+        this.querySelector('#modalEditionTitle').textContent = 'Renouveler le jeton « ' + name + ' »';
+        this.querySelector('[data-gx-name]').value = name;
+    });
+    // Copie du jeton dans le presse-papiers
+    document.querySelectorAll('[data-midas-copy]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            navigator.clipboard.writeText(document.querySelector(button.dataset.midasCopy).innerText).then(function () {
+                button.classList.add('text-success');
+                button.title = 'Jeton copié';
+            });
+        });
+    });
 </script>
 {% endblock %}

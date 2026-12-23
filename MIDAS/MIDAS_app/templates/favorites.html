@@ -1,134 +1,79 @@
 {% extends 'layouts/base.html' %}
-{% load assets %}
-{% block extracss %}
-<link rel="stylesheet" href="{% asset 'css/favorite.css' %}">
-{% endblock %}
+{% load icons %}
+{% block title %}Favoris — GExplore{% endblock %}
 {% block body_content %}
-<div class="midas-container container-fluid">
-    <div class="row w-100  mt-5">
-        <div class="col-1"></div>
-        <div class="col-10"><p class="h1">Favoris</p></div>
-        <div class="col-1"></div>
-    </div>
-    <div class="d-flex w-100 flex-column align-items-center">
-        {% if list|length == 0%}
-        <div class="card mb-3 w-50">
-            <div class="row g-0 justify-content-center">
-                <div class="col-sm-10">
-                    <div class="row justify-content-between">
-                        <ul class="col list-group list-group-flush">
-                            <li class="list-group-item text-center">Aucun favoris crée...</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
+<div class="gx-page max-w-4xl">
+    <h1 class="gx-title">Favoris</h1>
+    <p class="gx-lead">Vos sélections enregistrées : stations, paramètres et périodes.</p>
+
+    <div class="mt-8 flex flex-col gap-4">
+        {% if list|length == 0 %}
+        <div class="gx-card flex flex-col items-center gap-2 p-10 text-center">
+            <span class="text-muted">{% icon 'star' 28 %}</span>
+            <p class="font-semibold">Aucun favori pour l'instant</p>
         </div>
         {% endif %}
-        {% for k,element in list.items  %}
-        <div class="card mb-3 w-50">
-            <div class="card-header row g-0 align-items-center justify-content-between">
-                <div class="col-sm-6"><strong>{{ element.name }} ({{ element.slug }})</strong></div>
-                <div class="col-sm-6 text-end">
-                    <i title="Supprimer ce favoris" class="midas-delete-icon fa-solid fa-circle-xmark text-danger" data-bs-name="{{element.name}}" data-bs-slug="{{element.slug}}" data-bs-toggle="modal" data-bs-target="#modalDeletion"></i>
-                    <i class="fa-solid fa-circle-chevron-{%if k == 0%}up{%else%}down{%endif%}" data-bs-toggle="collapse" data-bs-target="#collapseGroup-{{k}}" aria-expanded="false" aria-controls="collapseGroup-{{k}}"></i>
-                </div>
-            </div>
-            <div class="collapse {%if k == 0%}show{%endif%} row g-0 justify-content-center" id="collapseGroup-{{k}}">
-                <div class="col-sm-10">
-                    {% for fav in element.favorites  %}
-                    <div class="row justify-content-between">
-                        <ul class="col list-group list-group-flush">
-                            <li class="list-group-item"><strong>De</strong> {{fav.starting_date}} <strong>à</strong> {{fav.ending_date}}</li>
-                        </ul>
-                    </div>
-                    <div class="row justify-content-between">
-                        <ul class="col-sm-5 list-group list-group-flush">
-                            <li class="list-group-item text-center"><strong>Stations</strong> ({{fav.stations|length}})</li>
-                            {% if fav.stations|length > 3 %}
-                            <li class="list-group-item text-center">{{fav.stations.0}}</li>
-                            <li class="list-group-item text-center">{{fav.stations.1}}</li>
-                            <div class="collapse" id="collapseStations-{{fav.id}}">
-                                {% for station in fav.stations|slice:"2:"  %}
-                                <li class="list-group-item text-center">{{station}}</li>
+        {% for k, element in list.items %}
+        <details class="gx-card group" {% if k == 0 %}open{% endif %}>
+            <summary class="flex cursor-pointer list-none items-center gap-3 p-4 sm:px-5">
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate font-semibold">{{ element.name }}</span>
+                    <span class="block truncate text-sm text-muted">{{ element.slug }} · {{ element.favorites|length }} sélection{{ element.favorites|length|pluralize }}</span>
+                </span>
+                <button type="button" class="btn btn-ghost btn-sm btn-square text-error" title="Supprimer ce favori" aria-label="Supprimer le favori {{ element.name }}"
+                        data-gx-dialog="modalDeletion" data-name="{{ element.name }}" data-slug="{{ element.slug }}">{% icon 'trash' 17 %}</button>
+                {% icon 'chevron-down' 18 'text-muted transition-transform group-open:rotate-180' %}
+            </summary>
+            <div class="flex flex-col divide-y divide-line border-t border-line">
+                {% for fav in element.favorites %}
+                <div class="flex flex-col gap-3 p-4 sm:px-5">
+                    <p class="flex items-center gap-2 text-sm">{% icon 'calendar' 16 'text-muted' %}<span><strong>Du</strong> {{ fav.starting_date }} <strong>au</strong> {{ fav.ending_date }}</span></p>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <p class="gx-label">Stations ({{ fav.stations|length }})</p>
+                            <ul class="mt-2 flex flex-wrap gap-1.5">
+                                {% for station in fav.stations %}
+                                <li class="rounded-md bg-base-200 px-2 py-1 text-sm">{{ station }}</li>
                                 {% endfor %}
-                            </div>
-                            <li class="list-group-item text-center text-primary" data-bs-toggle="collapse" data-bs-target="#collapseStations-{{fav.id}}" aria-expanded="false" aria-controls="collapseStations-{{fav.id}}"><i class="fa-solid fa-plus"></i> Voir plus</li>
-                            {% else %}
-                            {% for station in fav.stations  %}
-                            <li class="list-group-item text-center">{{station}}</li>
-                            {% endfor %}
-                            {% endif %}
-                        </ul>
-                        <ul class="col-sm-5 list-group list-group-flush">
-                            <li class="list-group-item text-center"><strong>Paramètres</strong> ({{fav.parameters|length}})</li>
-                            {% if fav.parameters|length > 3 %}
-                            <li class="list-group-item text-center">{{fav.parameters.0}}</li>
-                            <li class="list-group-item text-center">{{fav.parameters.1}}</li>
-                            <div class="collapse" id="collapseParameters-{{fav.id}}">
-                                {% for parameter in fav.parameters|slice:"2:"  %}
-                                <li class="list-group-item text-center">{{parameter}}</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <p class="gx-label">Paramètres ({{ fav.parameters|length }})</p>
+                            <ul class="mt-2 flex flex-wrap gap-1.5">
+                                {% for parameter in fav.parameters %}
+                                <li class="rounded-md bg-base-200 px-2 py-1 text-sm">{{ parameter }}</li>
                                 {% endfor %}
-                            </div>
-                            <li class="list-group-item text-center text-primary" data-bs-toggle="collapse" data-bs-target="#collapseParameters-{{fav.id}}" aria-expanded="false" aria-controls="collapseParameters-{{fav.id}}"><i class="fa-solid fa-plus"></i> Voir plus</li>
-                            {% else %}
-                            {% for parameter in fav.parameters  %}
-                            <li class="list-group-item text-center">{{parameter}}</li>
-                            {% endfor %}
-                            {% endif %}
-                        </ul>
+                            </ul>
+                        </div>
                     </div>
-                    <hr>
-                    {% endfor %}
                 </div>
+                {% endfor %}
             </div>
-        </div>
+        </details>
         {% endfor %}
     </div>
 </div>
-<div class="modal fade" id="modalDeletion" tabindex="-1" aria-labelledby="modalDeletion" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="exampleModalLabel">Suppression</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                Souhaitez-vous supprimer ce favoris?
-            </div>
-            <div class="modal-footer">
-                <form class="modal-form" method="post" action="#">
-                    {% csrf_token %}
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Retour</button>
-                    <button type="submit" class="btn btn-danger">Supprimer</button>
-                </form>
-            </div>
-        </div>
+
+<dialog id="modalDeletion" class="modal" aria-labelledby="modalDeletionTitle">
+    <div class="modal-box">
+        <h2 id="modalDeletionTitle" class="text-lg font-bold">Supprimer le favori</h2>
+        <p class="mt-2 text-muted">Ce groupe de favoris sera supprimé.</p>
+        <form class="modal-action" method="post" action="#">
+            {% csrf_token %}
+            <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Annuler</button>
+            <button type="submit" class="btn btn-error">Supprimer</button>
+        </form>
     </div>
-</div>
-<script type="text/javascript">
-    document.querySelectorAll('li[data-bs-toggle="collapse"]').forEach(el=>{
-        el.addEventListener('click',()=>{
-            if(el.innerHTML=='<i class="fa-solid fa-plus"></i> Voir plus')el.innerHTML='<i class="fa-solid fa-minus"></i> Voir moins'
-            else el.innerHTML='<i class="fa-solid fa-plus"></i> Voir plus'
-        })
-    })
-    document.querySelectorAll('i[data-bs-toggle="collapse"]').forEach(el=>{
-        el.addEventListener('click',()=>{
-            if(el.className=='fa-solid fa-circle-chevron-up collapsed')el.className='fa-solid fa-circle-chevron-down'
-            else el.className='fa-solid fa-circle-chevron-up'
-        })
-    })
-
-    let exampleModal = document.getElementById('modalDeletion')
-    exampleModal.addEventListener('show.bs.modal', function (event) {
-        let button = event.relatedTarget
-        let name = button.getAttribute('data-bs-name')
-        let modalTitle = exampleModal.querySelector('.modal-title')
-        let modalForm = exampleModal.querySelector('.modal-form')
-
-        modalForm.action=`/delete-favorite/${button.getAttribute('data-bs-slug')}`
-        modalTitle.textContent = `Supprimer le favoris "${name}"`
-    })
-
+    <form method="dialog" class="modal-backdrop"><button>Fermer</button></form>
+</dialog>
+<script>
+    // Bouton « supprimer » d'un groupe : titre et adresse du formulaire de la boîte de dialogue
+    document.getElementById('modalDeletion').addEventListener('gx-open', function (event) {
+        const button = event.detail;
+        this.querySelector('#modalDeletionTitle').textContent = 'Supprimer le favori « ' + button.dataset.name + ' »';
+        this.querySelector('form[method=post]').action = '/delete-favorite/' + encodeURIComponent(button.dataset.slug);
+    });
+    // Le bouton est dans <summary> : il ne doit pas replier le groupe
+    document.querySelectorAll('summary [data-gx-dialog]').forEach(button => button.addEventListener('click', event => event.preventDefault()));
 </script>
 {% endblock %}

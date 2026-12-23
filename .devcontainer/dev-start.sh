@@ -19,5 +19,13 @@ python MIDAS/manage.py createsuperuser --noinput 2>/dev/null || echo "    (exist
 echo "==> Sources / stations / parametres (sources.csv + media/transformed)"
 python MIDAS/manage.py insert_ssp_db
 
+echo "==> Feuille de style (frontend/) : construite, puis reconstruite à chaque modification"
+if command -v npm >/dev/null 2>&1; then
+    (cd frontend && npm ci --no-audit --no-fund --loglevel=error && npm run --silent build)
+    (cd frontend && exec npm run --silent watch) > /tmp/tailwind-watch.log 2>&1 &
+else
+    echo "    Node.js absent : reconstruire le devcontainer (devcontainer up --workspace-folder . --remove-existing-container)"
+fi
+
 echo "==> runserver 0.0.0.0:8000 (port 8282 sur l'hote)"
 exec python MIDAS/manage.py runserver 0.0.0.0:8000

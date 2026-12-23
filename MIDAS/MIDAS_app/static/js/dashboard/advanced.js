@@ -1,5 +1,5 @@
 // Author : David Nogueiras Blanco
-// Last edition : 21.03.2024
+// Last edition : 23.12.2026
 // Project : MIDAS (HEG)
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -34,11 +34,7 @@ async function requestData(displayData = true){
     if (filters.length == 0) {
         return;
     }
-    // Loader icon
-    const loader = document.getElementById('loader');
-    const main = document.getElementById('mainAdvanced');
-    loader.classList.add(myChart == null ? "loader" : "loader-with-main");
-    main.classList.add("opacity-low");
+    setChartLoading('mainAdvanced', true);
 
     const label = filter => filters.length > 1 ? 'Filtre ' + filter.number + ' : ' : '';
     let errors = [];
@@ -46,7 +42,7 @@ async function requestData(displayData = true){
         const results = await Promise.all(filters.map(filter => requestDataFetch(filter.options)));
         errors = results.map((result, i) => result.error ? label(filters[i]) + result.error : null).filter(Boolean);
         if (errors.length == 0) {
-            main.classList.remove("d-none");
+            document.getElementById('echarts').hidden = false;
             drawChart(filters.map((filter, i) => ({...filter, data: results[i].data})), 'mainAdvanced');
         }
     }
@@ -56,34 +52,9 @@ async function requestData(displayData = true){
             downloadDataFetch(filter.options, 'gexplore_filtre' + filter.number + '.csv')));
         errors = messages.map((message, i) => message ? label(filters[i]) + message : null).filter(Boolean);
     }
-    loader.className = '';
-    main.classList.remove("opacity-low");
+    setChartLoading('mainAdvanced', false);
     if (errors.length > 0) {
         showDashboardError(errors.join(' — '));
-    }
-}
-
-// Modify the properties of the accordeon component to be always open or not in function of the dedicated box
-function fixedAccordeon(e){
-    var data_to_pass = null;
-    fixed = true;
-    if (!e.checked) {
-        data_to_pass = document.getElementById('accordionDashboard');
-        fixed = false;
-    }
-
-    // Iterate over each accordion component to remove or not the property that closes it
-    for (var i = 0; i < document.getElementsByClassName('accordion-collapse').length; i++) {
-        document.getElementsByClassName('accordion-collapse')[i].dataset.bsParent = false;
-        if (!fixed) {
-            // Redifine bsParent if not fixed
-            document.getElementsByClassName('accordion-collapse')[i].dataset.bsParent = '#accordionDashboard';
-        }
-        // Catch exemption launched the first time that config parent is setted and do redifine it always after
-        try {
-            bootstrap.Collapse.getInstance(document.getElementsByClassName('accordion-collapse')[i])._config.parent = data_to_pass;
-        }
-        catch {}
     }
 }
 
@@ -146,11 +117,6 @@ async function select_source(e, idx){
             // Prepare json body to POST request for the sources left
             options = {'sources': sources[index]};
             await requestStations(options, idx);
-            if (!fixed) {
-                // Open accordeon of stations
-                var cs = document.getElementById('buttonStations'+idx.toString());
-                cs.click();
-            }
         }
         if (parameters[index].length == 0) {
             var cs = document.getElementById('buttonDates'+idx.toString());
@@ -214,11 +180,6 @@ function select_station(e, idx){
             // Prepare json body to POST request for the stations left
             options = {'sources': sources[index], 'stations': stations[index]};
             requestParameters(options, idx)
-            // Open next accordeon if the accordeons are not fixed
-            if (!fixed) {
-                var cs = document.getElementById('buttonParameters'+idx.toString());
-                cs.click();
-            }
         }
     }
 }
@@ -259,13 +220,6 @@ function select_parameter(e, idx){
             }
             datesAccordeon.disabled = true;
             handleSubmitButton();
-        }
-        else{
-            // Open next accordeon if the accordeons are not fixed
-            if (!fixed) {
-                var cs = document.getElementById('buttonDates'+idx.toString());
-                cs.click();
-            }
         }
     }
 }

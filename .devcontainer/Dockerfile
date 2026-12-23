@@ -19,6 +19,12 @@ RUN case "$(dpkg --print-architecture)" in \
        | tar -xz -C /usr/local/bin \
     && chmod +x /usr/local/bin/geckodriver
 
+# Node.js : feuille de style du site (frontend/, Tailwind CSS + DaisyUI), construite et surveillee par dev-start.sh
+COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
 # venv dedie, monte sur un volume nomme par docker-compose.yml ; rempli par dev-start.sh (pip install -r requirements.txt)
 RUN python -m venv /opt/venv && chown -R vscode:vscode /opt/venv
 ENV VIRTUAL_ENV=/opt/venv \

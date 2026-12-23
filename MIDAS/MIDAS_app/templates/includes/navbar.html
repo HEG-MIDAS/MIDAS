@@ -1,87 +1,75 @@
-{% load sources %}
-<nav class="navbar navbar-dark bg-dark navbar-expand-lg">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="/">GExplore</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="navbarSupportedContent">
-            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <li class="nav-item">
-                    <a class="nav-link" aria-current="page" href="/">Accueil</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" aria-current="page" href="/api/doc/">Documentation API</a>
-                </li>
-                {% comment %} <li class="nav-item">
-                    <a class="nav-link" aria-current="page" href="/hackathon/">Hackathon</a>
-                </li> {% endcomment %}
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        Data Stories
-                      </a>
-                      <ul class="dropdown-menu" aria-labelledby="navbarDropdown" style="z-index: 1003; overflow: hidden;">
-                        <li><a class="dropdown-item" href="http://midas.gexplore.ch" style="text-wrap: wrap;">Marronnier de la Treille</a></li>
-                        <li><a class="dropdown-item" href="http://vidas.gexplore.ch" style="text-wrap: wrap;">Effet du réchauffement climatique dans les eaux du Grand Genève</a></li>
-                        <li><a class="dropdown-item" href="http://pollen.gexplore.ch" style="text-wrap: wrap;">Evolution des pollens à Genève</a></li>
-                      </ul>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" aria-current="page" href="/a-propos/">A propos</a>
-                </li>
+{% load sources icons %}
+{% sources_online as sources_status %}
+<header class="relative z-[1100] flex h-14 flex-none items-center gap-3 border-b border-line bg-base-100 px-3 sm:px-5 lg:h-16 lg:gap-7">
+    <a href="/" class="flex items-center gap-2.5 text-strong no-underline hover:text-strong" aria-label="GExplore, accueil">
+        <span class="lg:hidden">{% include 'includes/logo.html' with size=32 %}</span>
+        <span class="hidden lg:inline">{% include 'includes/logo.html' with size=36 %}</span>
+        <span class="flex flex-col leading-[1.15]">
+            <span class="font-display text-lg font-bold tracking-tight lg:text-[19px]">GExplore</span>
+            <span class="hidden text-[11.5px] font-medium text-muted sm:block">Climat &amp; eau · Grand Genève</span>
+        </span>
+    </a>
+
+    <nav class="hidden items-center gap-0.5 lg:flex" aria-label="Navigation principale">
+        <a href="/" class="gx-nav-link" {% if request.path == '/' %}aria-current="page"{% endif %}>Accueil</a>
+        <a href="/api/doc/" class="gx-nav-link" {% if request.path == '/api/doc/' %}aria-current="page"{% endif %}>Documentation API</a>
+        <details class="dropdown gx-close-outside">
+            <summary class="gx-nav-link cursor-pointer list-none">Data stories {% icon 'chevron-down' 15 %}</summary>
+            <ul class="dropdown-content menu z-[1200] mt-2 w-80 rounded-box border border-edge bg-base-100 p-2 shadow-panel">
+                {% include 'includes/data_stories.html' %}
             </ul>
-            <div class="d-flex text-light align-items-center">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                    <li class="nav-item">
-                        <a href="/statut" class="nav-link">
-                            {% autoescape off %}
-                                {% all_status %}
-                            {% endautoescape %}
-                            <span>Statut des Sources<span>
-                        </a>
-                    </li>
-                {% if user.is_authenticated %}
-                <li class="dropdown">
-                    <a class="nav-link dropdown-toggle text-light" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa-solid fa-user"></i></a>
-                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
-                        <li><p class="dropdown-item text-center">
-                            <strong>
-                                {% if user.first_name and user.last_name %}
-                                    {{user.first_name}} {{user.last_name}}
-                                {% elif user.first_name %}
-                                    {{user.first_name}}
-                                {% elif user.last_name %}
-                                    {{user.last_name}}
-                                {% elif user.username %}
-                                    {{user.username}}
-                                {% else %}
-                                    {{user.email}}
-                                {% endif %}
-                            </strong>
-                        </p></li>
-                        <li><a class="dropdown-item" href="#">Profil</a></li>
-                        <li><a class="dropdown-item" href="/manage-favorite">Favoris</a></li>
-                        <li><a class="dropdown-item" href="/manage-token">Jetons API</a></li>
-                        <li><div class="dropdown-divider"></div></li>
-                        <li><a class="dropdown-item" href="/manage-data">Gestion des Données</a></li>
-                        {% if user.is_superuser %}
-                        <li><a class="dropdown-item" href="/admin">Panneau d'administration</a></li>
-                        {% endif %}
-                        <li><div class="dropdown-divider"></div></li>
-                        <li>
-                            {# Django 5 : la déconnexion exige un POST #}
-                            <form method="post" action="{% url 'logout' %}">
-                                {% csrf_token %}
-                                <button type="submit" class="dropdown-item">Déconnexion</button>
-                            </form>
-                        </li>
-                    </ul>
-                </li>
-                {% else %}
-                <li><a class="btn btn-outline-light" href="/login">Connexion</a></li>
-                {% endif %}
+        </details>
+        <a href="/a-propos/" class="gx-nav-link" {% if request.path == '/a-propos/' %}aria-current="page"{% endif %}>À propos</a>
+    </nav>
+
+    <div class="flex-1"></div>
+
+    <a href="/statut" class="gx-pill gx-pill-{{ sources_status.level }}" title="Statut des sources" aria-label="Statut des sources : {{ sources_status.online }} sur {{ sources_status.total }} en ligne">
+        <span class="gx-dot"></span><span class="hidden xl:inline">{{ sources_status.online }}/{{ sources_status.total }} sources en ligne</span><span class="xl:hidden">{{ sources_status.online }}/{{ sources_status.total }}</span>
+    </a>
+
+    <div class="flex items-center gap-1.5">
+        <button type="button" class="gx-icon-btn gx-theme-toggle border-0 lg:border" data-gx-theme-toggle aria-label="Passer au thème sombre" title="Passer au thème sombre">
+            <span class="gx-theme-light">{% icon 'moon' %}</span>
+            <span class="gx-theme-dark">{% icon 'sun' %}</span>
+        </button>
+
+        {% if user.is_authenticated %}
+        <details class="dropdown dropdown-end gx-close-outside hidden lg:block">
+            <summary class="btn btn-ghost h-10 min-h-0 gap-2 rounded-[10px] px-2.5 font-semibold text-nav" aria-label="Menu du compte">
+                <span class="flex size-7 items-center justify-center rounded-full bg-soft text-primary-text">{% icon 'user' 16 %}</span>
+                <span class="hidden max-w-40 truncate xl:inline">{% include 'includes/user_name.html' %}</span>
+                {% icon 'chevron-down' 15 %}
+            </summary>
+            <ul class="dropdown-content menu z-[1200] mt-2 w-64 rounded-box border border-edge bg-base-100 p-2 shadow-panel">
+                {% include 'includes/user_menu.html' %}
+            </ul>
+        </details>
+        {% else %}
+        <a href="/login" class="btn btn-primary hidden h-10 min-h-0 rounded-[10px] px-[18px] lg:inline-flex">Connexion</a>
+        {% endif %}
+
+        {# Menu des téléphones et tablettes #}
+        <details class="dropdown dropdown-end gx-close-outside lg:hidden">
+            <summary class="gx-icon-btn list-none border-0 text-base-content" aria-label="Ouvrir le menu">{% icon 'menu' 22 %}</summary>
+            <div class="dropdown-content z-[1200] mt-2 w-[min(20rem,calc(100vw-1.5rem))] rounded-box border border-edge bg-base-100 p-2 shadow-panel">
+                <ul class="menu w-full p-0">
+                    <li><a href="/" {% if request.path == '/' %}class="menu-active"{% endif %}>Accueil</a></li>
+                    <li><a href="/api/doc/" {% if request.path == '/api/doc/' %}class="menu-active"{% endif %}>Documentation API</a></li>
+                    <li><a href="/a-propos/" {% if request.path == '/a-propos/' %}class="menu-active"{% endif %}>À propos</a></li>
+                    <li><a href="/statut" {% if request.path == '/statut' or request.path == '/statut/' %}class="menu-active"{% endif %}>Statut des sources</a></li>
+                    <li class="menu-title mt-2">Data stories</li>
+                    {% include 'includes/data_stories.html' %}
                 </ul>
+                <div class="my-2 border-t border-line"></div>
+                {% if user.is_authenticated %}
+                <ul class="menu w-full p-0">
+                    {% include 'includes/user_menu.html' %}
+                </ul>
+                {% else %}
+                <a href="/login" class="btn btn-primary w-full">Connexion</a>
+                {% endif %}
             </div>
-        </div>
+        </details>
     </div>
-</nav>
+</header>

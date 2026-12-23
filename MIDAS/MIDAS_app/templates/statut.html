@@ -1,38 +1,39 @@
 {% extends 'layouts/base.html' %}
+{% load icons %}
+{% block title %}Statut des sources — GExplore{% endblock %}
 {% block body_content %}
-<div class="d-flex w-100 flex-column align-items-center mt-5">
-    <div class="row w-100">
-        <div class="col-1"></div>
-        <div class="col-10">
-            <p class="h1">Statut</p>
-        </div>
-        <div class="col-1"></div>
+<div class="gx-page">
+    <h1 class="gx-title">Statut des sources</h1>
+    <p class="gx-lead">Disponibilité des sites des fournisseurs de données. Quand une source est hors ligne, les données déjà récoltées restent consultables.</p>
+
+    <div class="gx-card mt-8 overflow-x-auto">
+        <table class="table">
+            <thead>
+                <tr class="border-line text-muted">
+                    <th scope="col">Source</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col" class="hidden sm:table-cell">Badge</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for source in sources %}
+                <tr class="border-line">
+                    <th scope="row" class="font-semibold">
+                        <span class="flex items-center gap-2.5"><span class="gx-source-dot gx-src-{{ source.slug }}"></span><a href="{{ source.site }}" target="_blank" rel="noopener" class="text-base-content hover:text-primary-text">{{ source.name }}</a></span>
+                    </th>
+                    <td>
+                        {% if source.available %}
+                        <span class="gx-pill gx-pill-ok"><span class="gx-dot"></span>En ligne</span>
+                        {% else %}
+                        <span class="gx-pill gx-pill-ko"><span class="gx-dot"></span>Hors ligne</span>
+                        {% endif %}
+                    </td>
+                    <td class="hidden sm:table-cell"><img src="/statut/{{ source.slug }}.svg" alt="Badge {{ source.name }}" width="100" height="20"></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-    <div class="row w-100">
-        <div class="col-1"></div>
-        <div class="col-10">
-            <div class="table-responsive">
-            <table class="table align-middle">
-                <thead>
-                    <tr>
-                        <th scope="col">Nom</th>
-                        <th scope="col">Statut</th>
-                        <th scope="col">Badge</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for source in sources %}
-                    <tr>
-                        <th scope="row"><a href="{{ source.site }}" target="_blank" rel="noopener">{{ source.name }}</a></th>
-                        <td>{% if source.available %}<i class="status fa-solid fa-circle-check" title="La source est accessible"></i><span class="d-none d-sm-inline"> La source est accessible</span><span class="visually-hidden d-sm-none">La source est accessible</span>{% else %}<i class="status fa-solid fa-circle-xmark" title="La source n'est pas accessible"></i><span class="d-none d-sm-inline"> La source n'est pas accessible</span><span class="visually-hidden d-sm-none">La source n'est pas accessible</span>{% endif %}</td>
-                        <td><img src="/statut/{{ source.slug }}.svg" alt="Badge {{ source.name }}"></td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-            </div>
-        </div>
-        <div class="col-1"></div>
-    </div>
+    <p class="mt-4 text-sm text-muted">Les badges peuvent être intégrés ailleurs : <code class="rounded bg-base-200 px-1.5 py-0.5">/statut/&lt;source&gt;.svg</code>.</p>
 </div>
 {% endblock %}

@@ -66,6 +66,8 @@ La première utilise une carte d'OpenStreetMap, centre la vue de celle-ci sur Ge
 
 La seconde est une vue simplifiée où la sélection des données à afficher s'effectue en choisisant d'abord la source des données, puis la station qui nous intéresse, et finalement les paramètres. Il devient alors possible de croiser plusieurs paramètres différents ou à des échelles de temps différentes. Cette version est destinée à un public qui sait ce qu'il recherche ou souhaite effectuer des requêtes plus complexes.
 
+Le style du site est écrit avec [Tailwind CSS 4](https://tailwindcss.com/) et [DaisyUI 5](https://daisyui.com/) (thèmes `clair` et `sombre`, choisis par le bouton de la barre de navigation ou d'après le système). Les sources sont dans `frontend/` : `frontend/gexplore.css` décrit les deux thèmes et les composants du site (classes `gx-*`), et Tailwind en tire `MIDAS/MIDAS_app/static/css/gexplore.css` en ne gardant que les classes employées dans les gabarits, `forms.py`, les template tags et `static/js/`. Ce fichier construit n'est pas versionné : l'image Docker le construit (étape `css` du `Dockerfile`) et le devcontainer le reconstruit à chaque modification. Les icônes sont des SVG du jeu [Lucide](https://lucide.dev/) (`{% icon 'nom' %}`, `templatetags/icons.py`), les polices Inter et Space Grotesk sont servies par le site (`static/font/`, licence OFL).
+
 ## API
 
 Afin de permettre non seulement la visualisation des données, mais également leur exploitation. Nous avons mis en place une API REST accessible pour les personnes possèdant un compte. Ils peuvent ainsi créer des tokens pour des accès sécurisés et un usage contrôlé afin d'effectuer des requêtes adaptées à leurs besoins en matière de recherche climatique.
@@ -85,13 +87,13 @@ docker stack deploy --with-registry-auth --resolve-image always -c /home/docker/
 
 ## Développement local (devcontainer)
 
-Le dossier `.devcontainer/` fournit un environnement complet : Python 3.13, dépendances de `requirements.txt` dans un venv persistant (`/opt/venv`), Firefox ESR et geckodriver pour le scraper SABRA.
+Le dossier `.devcontainer/` fournit un environnement complet : Python 3.13, dépendances de `requirements.txt` dans un venv persistant (`/opt/venv`), Firefox ESR et geckodriver pour le scraper SABRA, Node.js pour la feuille de style.
 
 ```sh
 devcontainer up --workspace-folder .
 ```
 
-Au démarrage, le conteneur installe les dépendances, génère et applique les migrations, crée le compte `admin` / `pw` (variables `admin_username`, `admin_password`, `admin_email` de `.devcontainer/docker-compose.yml`), insère les sources de `sources.csv` puis lance `runserver`. Le site répond sur le port 8282 de l'hôte (8000 dans le conteneur).
+Au démarrage, le conteneur installe les dépendances, génère et applique les migrations, crée le compte `admin` / `pw` (variables `admin_username`, `admin_password`, `admin_email` de `.devcontainer/docker-compose.yml`), insère les sources de `sources.csv`, construit la feuille de style puis lance `runserver` ; Tailwind reste lancé en mode `watch` (journal : `/tmp/tailwind-watch.log`) et reconstruit `static/css/gexplore.css` dès qu'un gabarit ou `frontend/gexplore.css` change. Le site répond sur le port 8282 de l'hôte (8000 dans le conteneur).
 
 Depuis un terminal du conteneur (`devcontainer exec --workspace-folder . bash`) :
 
@@ -101,10 +103,11 @@ Depuis un terminal du conteneur (`devcontainer exec --workspace-folder . bash`) 
 - `python collect.py <source>` : récolte comme en production (sources : voir le tableau « Récolte automatique »)
 - `python MeteoSuisse/meteosuisse.py --historique`, `python OFEV/ofev.py --graphiques 40`, `python VHG/vhg_public.py --valide -s 2025-01-01 -e 2025-12-31` : historiques
 - `pip install <paquet>` puis ajout de la version dans `requirements.txt`
+- `cd frontend && npm run build` : reconstruit la feuille de style à la main (`npm run watch` pour la surveiller)
 
 Les variables d'environnement `DJANGO_SECRET_KEY`, `DJANGO_DEBUG` (`1`/`0`) et `DJANGO_CSRF_TRUSTED_ORIGINS` (origines séparées par des virgules) surchargent `MIDAS/MIDAS/settings/base.py`.
 
-L'image de production (`Dockerfile`, `docker-compose.prod.yml`) repose sur `python:3.13-slim-bookworm` avec Firefox ESR, geckodriver, supercronic, Node.js et Google Closure Compiler (minification JS de django-compressor) installés au build. `MIDAS/MIDAS/settings/prod.py` désactive `DEBUG` et WhiteNoise sert les fichiers statiques collectés par `collectstatic`.
+L'image de production (`Dockerfile`, `docker-compose.prod.yml`) repose sur `python:3.13-slim-bookworm` avec Firefox ESR, geckodriver, supercronic, Node.js et Google Closure Compiler (minification JS de django-compressor) installés au build ; une première étape (`node:22-bookworm-slim`) y construit la feuille de style Tailwind CSS + DaisyUI. `MIDAS/MIDAS/settings/prod.py` désactive `DEBUG` et WhiteNoise sert les fichiers statiques collectés par `collectstatic`.
 
 ## Code Open Source
 

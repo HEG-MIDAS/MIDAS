@@ -18,3 +18,6 @@ SABRA/geckodriver_linux_new_old
 SABRA/geckodriver_linux_latest
 IDAWEB
 HEPIA
+# Feuille de style : reconstruite par l'étape « css » du Dockerfile
+frontend/node_modules
+MIDAS/MIDAS_app/static/css/gexplore.css

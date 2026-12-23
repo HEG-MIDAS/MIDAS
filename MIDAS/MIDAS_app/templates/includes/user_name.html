@@ -1,0 +1,1 @@
+{% if user.first_name and user.last_name %}{{ user.first_name }} {{ user.last_name }}{% elif user.first_name %}{{ user.first_name }}{% elif user.last_name %}{{ user.last_name }}{% elif user.username %}{{ user.username }}{% else %}{{ user.email }}{% endif %}
