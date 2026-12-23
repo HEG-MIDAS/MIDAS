@@ -7,7 +7,6 @@ urlpatterns=[
     path('manage-data/', views.manage_data, name='manage_data'),
     path('harvest-data/', views.harvest_data, name='harvest_data'),
     path('statut/', views.statut, name='statut'),
-    path('test/', views.test, name='test'),
     path('manage-favorite', views.manage_favorite, name='account_favorites'),
     path('delete-favorite/<str:slug>', views.favorite_deletion, name='account_favorite_deletion'),
     path('manage-token/', views.manage_token, name='account_token'),

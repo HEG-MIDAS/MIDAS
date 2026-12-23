@@ -2,15 +2,14 @@ from django import forms
 import django.forms.widgets
 from .models import Token, User
 import datetime
-import string
-import random
+import hashlib
+import secrets
 from dateutil.relativedelta import relativedelta
 
 
-def get_token(length:int)->str:
-    # choose from all lowercase letter
-    characters = string.ascii_letters + string.digits + string.punctuation
-    return u"".join(random.choice(characters) for i in range(length))
+def get_token() -> str:
+    """Jeton aléatoire (générateur cryptographique), 32 caractères sûrs dans une URL ou un en-tête."""
+    return secrets.token_urlsafe(24)
 
 
 class DateInput(forms.DateInput):
@@ -62,13 +61,14 @@ class TokenForm(forms.ModelForm):
         elif self.cleaned_data['expire'] == 'A1':
             expire_date = current_date + relativedelta(years=1)
         elif self.cleaned_data['expire'] == 'N0':
-            expire_at = None
+            expire_date = None
         else:
             return None
 
         token.expire_at = expire_date
-        tk = get_token(20)
-        token.hash = tk
+        tk = get_token()
+        # seule l'empreinte est conservée : le jeton n'est montré qu'une fois, à sa création
+        token.hash = hashlib.sha256(tk.encode()).hexdigest()
         token.user = user
 
         token.save()

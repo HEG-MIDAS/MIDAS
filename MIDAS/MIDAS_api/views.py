@@ -14,67 +14,36 @@ from django.conf import settings
 from .serializers import StatusSerializer, SourceSerializer, StationSerializer, ParameterSerializer, ParametersOfStationSerializer, FavoriteGroupSerializer, ParametersOfStationStationsSerializer
 from MIDAS_app.models import Source, Station, Parameter, ParametersOfStation, GroupOfFavorite, Token
 from MIDAS_app.source_status import SOURCES, unavailable_count
+from MIDAS_app.visits import log_visit
 from rest_framework import exceptions
-from django.contrib.gis.geoip2 import GeoIP2
 from rest_framework.throttling import BaseThrottle, UserRateThrottle,AnonRateThrottle
+from .limits import parse_date, period_error, selection_error
 
-def get_ip(request):
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(',')[0]
-    else:
-        ip = request.META.get('REMOTE_ADDR')
-
-    g = GeoIP2()
-    try:
-        location = g.city(ip)
-        location_country = location["country_name"]
-        location_city = location["city"]
-    except:
-        location_country = "Couldn't determine country"
-        location_city = "Couldn't determine city"
-    auth = request.headers.get("Authorization")
-    if auth == None:
-        auth = "No Authentification provided"
-    else:
-        list_auth = auth.split()
-        if len(list_auth) == 3 and list_auth[0] == "Midas":
-            try:
-                token = list_auth[2]
-                hash = sha256(token.encode()).hexdigest()
-                token = Token.objects.get(hash=hash)
-                auth = token.user
-            except:
-                pass
-    print(f"User IP Address : {''.join(ip)} | Country : {location_country} | City : {location_city} | User/Authentification: {auth} | Path : {request.path} | Method : {request.method}")
 
 class MidasTokenAuthentication(authentication.BaseAuthentication):
+    """En-tête « Authorization: Midas <utilisateur> <jeton> » ; le jeton est conservé haché (SHA-256)."""
+
     def authenticate(self, request):
-        get_ip(request)
         auth = request.headers.get("Authorization")
-        if not auth:
-            return None
-        list_auth = auth.split()
-        if len(list_auth) != 3 or list_auth[0] != "Midas":
-            return None
-        username = list_auth[1]
-        token = list_auth[2]
+        user = None
         try:
-            hash = sha256(token.encode()).hexdigest()
-            token = Token.objects.get(hash=hash)
-            user = token.user
-            if user.username != username or (token.expire_at != None and token.expire_at < datetime.datetime.now().date()) :
+            if not auth:
                 return None
-        except Token.DoesNotExist:
-            raise exceptions.AuthenticationFailed('No such token')
-
-        return (user, None)
-
-class LocalPerm(BasePermission):
-    def has_permission(self, request, view):
-        if(request.META['REMOTE_ADDR'] == '127.0.0.1'):
-            return True
-        return False
+            list_auth = auth.split()
+            if len(list_auth) != 3 or list_auth[0] != "Midas":
+                return None
+            username, raw_token = list_auth[1], list_auth[2]
+            try:
+                token = Token.objects.select_related('user').get(hash=sha256(raw_token.encode()).hexdigest())
+            except Token.DoesNotExist:
+                raise exceptions.AuthenticationFailed('No such token')
+            if token.user.username != username or (token.expire_at is not None and token.expire_at < datetime.date.today()):
+                return None
+            user = token.user
+            return (user, None)
+        finally:
+            # pas de request.user ici : on est en train de le calculer
+            log_visit(request, user if user is not None else ('jeton refusé' if auth else None))
 
 class LocalThrottle(AnonRateThrottle):
     def allow_request(self, request, view):
@@ -167,6 +136,9 @@ class SearchView(views.APIView):
             return Response({"error":"Missing POST body"}, status=400)
         elif(type(request.data['sources']) is not list or type(request.data['stations']) is not list or type(request.data['parameters']) is not list):
             return Response({"error":"stations, sources and parameters needs to be array"}, status=400)
+        error = selection_error(request.data['sources'], request.data['stations'], request.data['parameters'])
+        if error:
+            return Response({"error": error}, status=400)
         results = {}
         # Get the folder for transformed files
         transformedFolder = join(settings.MEDIA_ROOT,'transformed')
@@ -189,16 +161,17 @@ class SearchView(views.APIView):
         # Date
         try:
             # Cinvert Date and retrieve only the year
-            start_date = datetime.datetime.strptime(request.data["start_date"],"%Y-%m-%d %H:%M:%S") if ('start_date' in request.data) else None
-            end_date = datetime.datetime.strptime(request.data["end_date"],"%Y-%m-%d %H:%M:%S") if ('end_date' in request.data) else None
+            start_date = parse_date(request.data["start_date"]) if ('start_date' in request.data) else None
+            end_date = parse_date(request.data["end_date"]) if ('end_date' in request.data) else None
             start_year = start_date.year if start_date != None else None
             end_year = end_date.year if end_date != None else None
             # Deal with limit and order depending on the dates
             if(start_date != None and end_date != None):
                 # Don't use the limit if both start and end date exists
                 limitMax = None
-                if(end_date-start_date < datetime.timedelta(days=0)):
-                    return Response({"error":"End Date smaller than start Date"}, status=400)
+                error = period_error(start_date, end_date)
+                if error:
+                    return Response({"error": error}, status=400)
             # If only end date is giving, get <limit> from the end of the file
             elif(start_date == None and end_date != None):
                 order = 'DESC'
@@ -420,19 +393,23 @@ class ParameterDetail(generics.RetrieveAPIView):
 
 
 class FavoriteGroupList(generics.ListAPIView):
-    """List all Parameters
+    """List the favorite groups of the authenticated user
     """
-    queryset = GroupOfFavorite.objects.all()
     serializer_class = FavoriteGroupSerializer
     authentication_classes = [SessionAuthentication,MidasTokenAuthentication]
     throttle_classes = [LocalThrottle,UserRateThrottle]
     permission_classes = [IsAuthenticated]
 
+    def get_queryset(self):
+        return GroupOfFavorite.objects.filter(user=self.request.user)
+
 class FavoriteGroupDetail(generics.RetrieveAPIView):
-    """Retrieve a specific Parameter by the slug  or the id
+    """Retrieve one favorite group of the authenticated user by the slug or the id
     """
-    queryset = GroupOfFavorite.objects.all()
     serializer_class = FavoriteGroupSerializer
     authentication_classes = [SessionAuthentication,MidasTokenAuthentication]
     throttle_classes = [LocalThrottle,UserRateThrottle]
     permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return GroupOfFavorite.objects.filter(user=self.request.user)

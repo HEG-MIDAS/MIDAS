@@ -27,7 +27,10 @@ from django.contrib import messages
 from . import update_db
 from .source_status import source_name, is_available, statuses
 import time
-from django.contrib.gis.geoip2 import GeoIP2
+from .visits import log_visit
+from MIDAS_api.limits import (GlobalRateThrottle, SessionRateThrottle, parse_date, period_error,
+                              selection_error, throttled)
+import threading
 import decimal
 
 
@@ -38,89 +41,52 @@ class DecimalEncoder(json.JSONEncoder):
         return super(DecimalEncoder, self).default(o)
     
 
-def get_ip(request):
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(',')[0]
-    else:
-        ip = request.META.get('REMOTE_ADDR')
-
-    g = GeoIP2()
-    try:
-        location = g.city(ip)
-        location_country = location["country_name"]
-        location_city = location["city"]
-    except:
-        location_country = "Couldn't determine country"
-        location_city = "Couldn't determine city"
-
-    print(f"User IP Address : {''.join(ip)} | Country : {location_country} | City : {location_city} | Path : {request.path} | User : {request.user} | Method : {request.method}")
-
-@csrf_protect
-@require_http_methods(["POST"])
-def test(request):
-    get_ip(request)
-    data = requests.post('http://localhost:8000/api/filter/')
-    print(request.session.session_key)
-    if(request.user.is_anonymous == False):
-        return HttpResponse(data)
-    else:
-        return HttpResponse('{"data":"error"}')
-
 def index(request):
-    get_ip(request)
-    # user = User.objects.first()
-    # groupfav = user.group_of_favorite.all()
-    # print(groupfav)
-    # fav = groupfav[0].favorite.all()
-    # print(fav)
-    # f = fav[0]
-    # field_object = Favorite._meta.get_field('paramaters_of_station')
-    # field_value = field_object.value_from_object(f)
-    # print(field_value)
-    # request.session["TEST"] = random.randint(0,100)
-    # update_db.update_sources()
-    # update_db.update_stations()
-    # update_db.update_parameters()
-    context = {}
-
-    # new_request = Request(request)
-    # new_request.method = 'GET'
-    # request.GET._mutable = True
-    # new_request.query_params['format'] = 'json'
-    # request.GET._mutable = False
-    # print(StatusView().get(new_request).data)
-
-    # new_request = Request(request)
-    # new_request.method = 'POST'
-    # new_request.data['sources'] = ['climacity']
-    # new_request.data['stations'] = ['prairie']
-    # new_request.data['parameters'] = ['tamb_avg']
-    # new_request.data['start_date'] = '2022-05-08 00:00:00'
-    # new_request.data['end_date'] = '2022-05-08 23:59:59'
-
-    # new_request.user = request.user
-
-    # print(SearchView().post(new_request).data)
-    context['sources'] = []
-    try:
-        context['sources'] = [{'name': source['name'], 'slug': source['slug']} for source in json.loads(requests.get('http://localhost:8000/api/sources/').content.decode())]
-    except:
-        pass
-
-    # csrftoken = django.middleware.csrf.get_token(request)
-    # print(csrftoken)
-    # print(requests.post('http://localhost:8000/api/filter/', headers={"X-CSRFToken": csrftoken}))
+    log_visit(request, request.user)
+    context = {'sources': list(Source.objects.values('name', 'slug'))}
     return render(request, 'index.html', context)
+
+
+# Listes envoyées par le tableau de bord pour remplir les cases à cocher (requêtes légères)
+MAX_LIST_ITEMS = 100
+
+
+def json_body(request):
+    try:
+        body = json.loads(request.body or b'{}')
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def is_text_list(value, maximum=MAX_LIST_ITEMS):
+    return isinstance(value, list) and len(value) <= maximum and all(isinstance(v, str) for v in value)
+
+
+def dashboard_error(message, status=400):
+    return JsonResponse({'error': message}, status=status)
+
+
+def too_many_requests(wait):
+    response = dashboard_error('Trop de requêtes : réessayez dans quelques secondes.', 429)
+    response['Retry-After'] = str(wait)
+    return response
 
 
 @require_http_methods(["POST"])
 def stations_dashboard(request):
-    get_ip(request)
+    log_visit(request, request.user)
+    wait = throttled(request, SessionRateThrottle('dashboard'), GlobalRateThrottle('dashboard_global'))
+    if wait:
+        return too_many_requests(wait)
     data = []
 
-    jsonData = json.loads(request.body)
+    jsonData = json_body(request)
+    if jsonData is None:
+        return dashboard_error('Corps JSON attendu')
     sources = jsonData.get('sources')
+    if not (isinstance(sources, str) or is_text_list(sources)):
+        return dashboard_error('sources : liste de textes attendue')
 
     request_user = request.user
 
@@ -141,12 +107,20 @@ def stations_dashboard(request):
 
 @require_http_methods(["POST"])
 def parameters_dashboard(request):
-    get_ip(request)
+    log_visit(request, request.user)
+    wait = throttled(request, SessionRateThrottle('dashboard'), GlobalRateThrottle('dashboard_global'))
+    if wait:
+        return too_many_requests(wait)
     data = []
 
-    jsonData = json.loads(request.body)
+    jsonData = json_body(request)
+    if jsonData is None:
+        return dashboard_error('Corps JSON attendu')
     sources = jsonData.get('sources')
     stations = jsonData.get('stations')
+    for value in (sources, stations):
+        if not (value is None or isinstance(value, str) or is_text_list(value)):
+            return dashboard_error('sources et stations : listes de textes attendues')
 
     request_user = request.user
 
@@ -177,15 +151,32 @@ def parameters_dashboard(request):
 
 @require_http_methods(["POST"])
 def request_data_dasboard(request):
-    get_ip(request)
+    log_visit(request, request.user)
+    wait = throttled(request, SessionRateThrottle('dashboard_data'), GlobalRateThrottle('dashboard_data_global'))
+    if wait:
+        return too_many_requests(wait)
     data = []
 
-    jsonData = json.loads(request.body)
+    jsonData = json_body(request)
+    if jsonData is None:
+        return dashboard_error('Corps JSON attendu')
     sources = jsonData.get('sources')
     stations = jsonData.get('stations')
     parameters = jsonData.get('parameters')
     starting_date = jsonData.get('starting_date')
     ending_date = jsonData.get('ending_date')
+    error = selection_error(sources, stations, parameters)
+    if error:
+        return dashboard_error(error)
+    try:
+        start, end = parse_date(starting_date), parse_date(ending_date)
+    except ValueError:
+        return dashboard_error('Dates invalides')
+    if start is None or end is None:
+        return dashboard_error('Dates de début et de fin attendues')
+    error = period_error(start, end)
+    if error:
+        return dashboard_error(error)
 
     request_user = request.user
 
@@ -200,7 +191,10 @@ def request_data_dasboard(request):
 
     new_request.user = request_user
 
-    data_stations_response = json.loads(json.dumps(SearchView().post(new_request).data))
+    search_response = SearchView().post(new_request)
+    if search_response.status_code != 200:
+        return dashboard_error(search_response.data.get('error', 'Aucune donnée'), search_response.status_code)
+    data_stations_response = json.loads(json.dumps(search_response.data))
     formatted_data = {}
 
     for source in data_stations_response:
@@ -232,7 +226,7 @@ def request_data_dasboard(request):
 
 
 def statut(request):
-    get_ip(request)
+    log_visit(request, request.user)
     context = {'sources': statuses()}
     return render(request, 'statut.html', context)
 
@@ -251,7 +245,7 @@ def favorite_deletion(request,slug):
 
 @login_required
 def manage_favorite(request):
-    get_ip(request)
+    log_visit(request, request.user)
     user_favorites_group = GroupOfFavorite.objects.filter(user=request.user.id)
     list = {}
     i = 0
@@ -289,37 +283,47 @@ def token_deletion(request,slug):
     user_favorites_group = Token.objects.filter(user=request.user.id).filter(slug=slug).delete()
     return redirect(manage_token)
 
+def token_form_errors(request, form):
+    for errors in form.errors.values():
+        for error in errors:
+            messages.error(request, error, extra_tags="form")
+
+
 @login_required
 def manage_token(request):
-    get_ip(request)
+    log_visit(request, request.user)
     tokens = Token.objects.filter(user=request.user.id)
     context = {
-        'form': TokenForm,
-        'list': tokens
+        'form': TokenForm(),
+        'list': tokens,
+        'form_errors': [],
     }
     if request.method == 'POST':
-        try:
-            tk = Token.objects.get(name=request.POST["name"])
+        # seuls les jetons de l'utilisateur connecté peuvent être renouvelés ; un nom pris par un
+        # autre compte est refusé par le formulaire (nom unique)
+        tk = Token.objects.filter(name=request.POST.get("name", ""), user=request.user).first()
+        if tk is not None:
             post_form = TokenForm(request.POST,instance=tk)
             if post_form.is_valid():
                 tk = post_form.save(request.user)
-                messages.info(request,"Le token a bien été actualisé",extra_tags="message")
+                messages.info(request,tk,extra_tags="token")
                 return redirect('account_token')
-        except:
+            token_form_errors(request, post_form)
+            return redirect('account_token')
+        else:
             post_form = TokenForm(request.POST)
             if post_form.is_valid():
                 tk = post_form.save(request.user)
                 messages.info(request,tk,extra_tags="token")
                 return redirect('account_token')
             else:
-                # assign
-                messages.info(request,post_form.errors,extra_tags="form")
+                token_form_errors(request, post_form)
                 return redirect('account_token')
 
     storage = messages.get_messages(request)
     for message in storage:
         if message.extra_tags == "form":
-            context['form'].errors = message
+            context['form_errors'].append(message)
         else:
             context[message.extra_tags] = message
     return render(request, 'manage_token.html',context)
@@ -396,10 +400,22 @@ def manage_data(request):
     return render(request, 'manage_data.html', context)
 
 
+def run_in_background(commands, cwd):
+    """Lance les commandes l'une après l'autre sans faire attendre la page (une récolte peut durer
+    bien plus que le délai accordé à une requête). Résultats dans les journaux du conteneur."""
+    def run():
+        for command in commands:
+            print("Récolte : lancement de {}".format(' '.join(command[1:])))
+            code = subprocess.run(command, cwd=cwd).returncode
+            print("Récolte : {} terminé (code {})".format(' '.join(command[1:]), code))
+    if commands:
+        threading.Thread(target=run, daemon=True).start()
+
+
 @user_passes_test(lambda u: u.is_superuser)
 @require_http_methods(["POST"])
 def harvest_data(request):
-    get_ip(request)
+    log_visit(request, request.user)
     if 'updateOperation' in request.POST and request.POST['updateOperation'] == 'files':
         try:
             start = datetime.date.fromisoformat(request.POST.get('starting_date', '')[:10]).isoformat()
@@ -419,27 +435,22 @@ def harvest_data(request):
                 "alplakes": ['Alplakes/alplakes.py', '-s', start, '-e', end],
             }
             root = os.path.join(settings.BASE_DIR, '..')
-            for s in request.POST.getlist('source_list'):
-                if s in source_dict:
-                    print("Launching {}".format(s))
-                    print("{}".format(subprocess.run([sys.executable] + source_dict[s], cwd=root).returncode))
-    elif request.POST['updateOperation'] == 'db':
-        print("Updating Database...")
-        print("{}".format(os.system("python3 MIDAS/manage.py insert_ssp_db")))
-        update_db.insert_stations()
-    elif request.POST['updateOperation'] == 'dbInfos':
-        print("Updating Databse Informations...")
-        print("{}".format(os.system("python3 MIDAS/manage.py update_db_params_infos")))
+            commands = [[sys.executable] + source_dict[s] for s in request.POST.getlist('source_list') if s in source_dict]
+            run_in_background(commands, root)
+    elif request.POST.get('updateOperation') == 'db':
+        run_in_background([[sys.executable, 'MIDAS/manage.py', 'insert_ssp_db']], os.path.join(settings.BASE_DIR, '..'))
+    elif request.POST.get('updateOperation') == 'dbInfos':
+        run_in_background([[sys.executable, 'MIDAS/manage.py', 'update_db_params_infos']], os.path.join(settings.BASE_DIR, '..'))
 
     return redirect(manage_data)
 
 
 def about(request):
-    get_ip(request)
+    log_visit(request, request.user)
     return render(request, 'about.html')
 
 
 def hackathon(request):
-    get_ip(request)
+    log_visit(request, request.user)
     return render(request, 'hackathon.html')
 
