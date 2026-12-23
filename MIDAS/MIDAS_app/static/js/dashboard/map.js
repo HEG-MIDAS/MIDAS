@@ -70,7 +70,19 @@ const byName = (a, b) => collator.compare(a.name, b.name);
 //////////////////////////////////////////////////////////////////////////////////////
 
 const GENEVA = [46.2026, 6.1235];
-var map = L.map('map', { zoomControl: false }).setView(GENEVA, 11);
+// Limits of the map: no zooming out past the Grand Genève region (zoom 10 ≈ 150 km wide on a computer,
+// zoom 9 ≈ 80 km on a phone) and no panning away from the Geneva basin, from the Jura to the Alps
+// foothills; setUpStationsOnMap widens the area if a station lies outside it.
+const desktopQuery = window.matchMedia('(min-width: 768px)');
+const minZoom = () => desktopQuery.matches ? 10 : 9;
+const REGION = L.latLngBounds([45.70, 5.30], [46.75, 7.00]);
+var map = L.map('map', {
+    zoomControl: false,
+    minZoom: minZoom(),
+    maxBounds: REGION,
+    maxBoundsViscosity: 1,
+}).setView(GENEVA, 11);
+desktopQuery.addEventListener('change', () => map.setMinZoom(minZoom()));
 
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
@@ -80,7 +92,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 }).addTo(map);
 
-const isDesktop = () => window.matchMedia('(min-width: 768px)').matches;
+const isDesktop = () => desktopQuery.matches;
 
 // Room taken by the panels over the map (desktop: column on the left; phone: search on top, sheet at the bottom)
 function mapPadding() {
@@ -776,6 +788,10 @@ async function setUpStationsOnMap() {
                 exact: station.coordinates_exact,
             }));
         allStations.forEach(station => stationBySlug[station.slug] = station);
+        if (allStations.length > 0) {
+            map.setMaxBounds(L.latLngBounds(REGION.getSouthWest(), REGION.getNorthEast())
+                .extend(L.latLngBounds(allStations.map(station => [station.lat, station.lng])).pad(0.5)));
+        }
 
         // Parameters of every station: popups, selection and filter without other requests
         const parametersData = await requestParametersSimplified({ 'sources': sourcesMap, 'stations': allStations.map(station => station.slug) });

@@ -201,6 +201,72 @@ LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMem
 
 
 @override_settings(CACHES=LOCMEM_CACHE)
+class SeoTest(TestCase):
+    """Moteurs de recherche et aperçus de lien : robots.txt, sitemap.xml, balises Open Graph et noindex."""
+
+    def setUp(self):
+        for target, kwargs in [('MIDAS_app.templatetags.sources.unavailable_count', {'return_value': 0}),
+                               ('MIDAS_app.views.statuses', {'return_value': []}),
+                               ('MIDAS_app.views.requests.get', {'side_effect': OSError})]:
+            patch = mock.patch(target, **kwargs)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_robots_txt(self):
+        response = self.client.get('/robots.txt')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'text/plain; charset=utf-8')
+        text = response.content.decode()
+        self.assertIn('Sitemap: http://testserver/sitemap.xml', text)
+        self.assertIn('Allow: /api/doc/', text)
+        for path in ['/admin/', '/api/', '/login/', '/manage-token/', '/download-data-dashboard/']:
+            self.assertIn(f'Disallow: {path}\n', text)
+
+    def test_sitemap_lists_public_pages(self):
+        response = self.client.get('/sitemap.xml')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/xml; charset=utf-8')
+        for path in ['/', '/a-propos/', '/statut/', '/api/doc/', '/hackathon/']:
+            self.assertContains(response, f'<loc>http://testserver{path}</loc>')
+        self.assertNotContains(response, 'login')
+
+    def test_public_pages_share_tags(self):
+        for url, title in [('/', 'GExplore — climat et eau du Grand Genève'), ('/a-propos/', 'À propos de GExplore'),
+                           ('/statut/', 'Statut des sources — GExplore'), ('/hackathon/', 'Hackathon'),
+                           ('/api/doc/', "Documentation de l&#x27;API GExplore")]:
+            with self.subTest(url=url):
+                response = self.client.get(url + '?ref=partage')
+                self.assertContains(response, f'<link rel="canonical" href="http://testserver{url}">')
+                self.assertContains(response, f'<meta property="og:url" content="http://testserver{url}">')
+                self.assertContains(response, '<meta property="og:site_name" content="GExplore">')
+                self.assertContains(response, '<meta property="og:locale" content="fr_CH">')
+                self.assertContains(response, '<meta property="og:image" '
+                                              'content="http://testserver/static/img/partage/gexplore.jpg">')
+                self.assertContains(response, '<meta name="twitter:card" content="summary_large_image">')
+                self.assertContains(response, '<title>' + title)
+                self.assertNotContains(response, 'noindex')
+
+    def test_home_structured_data(self):
+        response = self.client.get('/')
+        self.assertContains(response, '<script type="application/ld+json">')
+        self.assertContains(response, '"@type": "Dataset"')
+        self.assertNotContains(self.client.get('/a-propos/'), 'application/ld+json')
+
+    def test_private_and_error_pages_noindex(self):
+        user = User.objects.create_user(username='lecteur', email='lecteur@example.invalid', password='x')
+        for url, status in [('/login/', 200), ('/reset-password/', 200), ('/page-inexistante/', 404)]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, '<meta name="robots" content="noindex">', status_code=status)
+                self.assertNotContains(response, 'rel="canonical"', status_code=status)
+        self.client.force_login(user)
+        self.assertContains(self.client.get('/manage-token/'), '<meta name="robots" content="noindex">')
+
+    def test_share_image_exists(self):
+        from django.contrib.staticfiles import finders
+        self.assertIsNotNone(finders.find('img/partage/gexplore.jpg'))
+
+
 class FavoritesIsolationTest(TestCase):
     """Un compte ne voit que ses propres groupes de favoris dans l'API."""
 
