@@ -8,7 +8,7 @@ import django
 import datetime
 from wsgiref import headers
 import requests
-from django.http import HttpResponse, FileResponse, Http404, JsonResponse
+from django.http import HttpResponse, FileResponse, Http404, JsonResponse, StreamingHttpResponse
 from django.shortcuts import redirect, render
 from django.conf import settings
 from django.contrib.auth.decorators import login_required, user_passes_test
@@ -22,7 +22,8 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_http_methods
 import random
-from MIDAS_api.data import hourly_series, search
+from MIDAS_api.data import (MAX_DOWNLOAD_CELLS, csv_chunks, csv_table, dashboard_series, date_text, search,
+                             station_columns)
 from MIDAS_api.serializers import StationDashboardSerializer
 from MIDAS_api.views import parameter_groups
 from django.contrib import messages
@@ -30,7 +31,7 @@ from . import update_db
 from .source_status import source_name, is_available, statuses
 from .visits import log_visit
 from MIDAS_api.limits import (GlobalRateThrottle, SessionRateThrottle, parse_date, period_error,
-                              selection_error, throttled)
+                              selection_error, throttled, volume_error)
 import threading
 
 
@@ -113,42 +114,74 @@ def parameters_dashboard(request):
     return JsonResponse(data, safe=False)
 
 
+def dashboard_selection(request):
+    """Sélection d'une requête de données du tableau de bord : (dict, None) ou (None, réponse d'erreur)."""
+    wait = throttled(request, SessionRateThrottle('dashboard_data'), GlobalRateThrottle('dashboard_data_global'))
+    if wait:
+        return None, too_many_requests(wait)
+    body = json_body(request)
+    if body is None:
+        return None, dashboard_error('Corps JSON attendu')
+    sources, stations, parameters = body.get('sources'), body.get('stations'), body.get('parameters')
+    error = selection_error(sources, stations, parameters)
+    if error:
+        return None, dashboard_error(error)
+    try:
+        start, end = parse_date(body.get('starting_date')), parse_date(body.get('ending_date'))
+    except ValueError:
+        return None, dashboard_error('Dates invalides')
+    if start is None or end is None:
+        return None, dashboard_error('Dates de début et de fin attendues')
+    error = period_error(start, end) or volume_error(start, end, stations, parameters)
+    if error:
+        return None, dashboard_error(error)
+    return {'sources': sources, 'stations': stations, 'parameters': parameters, 'start': start, 'end': end}, None
+
+
+def dashboard_columns(selection):
+    """Lecture des colonnes demandées : ({source: {station: colonnes}}, message d'erreur ou None)."""
+    start_text, end_text = date_text(selection['start']), date_text(selection['end'])
+    return search(selection['sources'], selection['stations'], selection['parameters'],
+                  lambda folder, names: station_columns(folder, names, start_text, end_text))
+
+
 @gzip_page
 @require_http_methods(["POST"])
 def request_data_dasboard(request):
+    """Séries du graphique : voir MIDAS_api.data.dashboard_series pour le format."""
     log_visit(request, request.user)
-    wait = throttled(request, SessionRateThrottle('dashboard_data'), GlobalRateThrottle('dashboard_data_global'))
-    if wait:
-        return too_many_requests(wait)
+    selection, error_response = dashboard_selection(request)
+    if error_response:
+        return error_response
+    found, error = dashboard_columns(selection)
+    if error:
+        return dashboard_error(error)
+    return JsonResponse(dashboard_series(found, selection['start'], selection['end']))
 
-    jsonData = json_body(request)
-    if jsonData is None:
-        return dashboard_error('Corps JSON attendu')
-    sources = jsonData.get('sources')
-    stations = jsonData.get('stations')
-    parameters = jsonData.get('parameters')
-    starting_date = jsonData.get('starting_date')
-    ending_date = jsonData.get('ending_date')
-    error = selection_error(sources, stations, parameters)
-    if error:
-        return dashboard_error(error)
-    try:
-        start, end = parse_date(starting_date), parse_date(ending_date)
-    except ValueError:
-        return dashboard_error('Dates invalides')
-    if start is None or end is None:
-        return dashboard_error('Dates de début et de fin attendues')
-    error = period_error(start, end)
-    if error:
-        return dashboard_error(error)
 
-    found, error = search(sources, stations, parameters, start, end)
+@gzip_page
+@require_http_methods(["POST"])
+def download_data_dashboard(request):
+    """Fichier CSV des mesures (horaires, non agrégées) de la sélection."""
+    log_visit(request, request.user)
+    selection, error_response = dashboard_selection(request)
+    if error_response:
+        return error_response
+    found, error = dashboard_columns(selection)
     if error:
         return dashboard_error(error)
-    # {source: {station: {paramètre: [[heure, valeur], ...]}}}, heures manquantes à ""
-    formatted = {source: {station: hourly_series(rows) for station, rows in found[source].items()}
-                 for source in found}
-    return JsonResponse(formatted)
+    labels, moments, grid = csv_table(found)
+    if not labels:
+        return dashboard_error('Aucune donnée pour cette sélection')
+    cells = len(moments) * len(labels)
+    if cells > MAX_DOWNLOAD_CELLS:
+        count, maximum = (f'{n:,}'.replace(',', "'") for n in (cells, MAX_DOWNLOAD_CELLS))
+        return dashboard_error(f'Trop de valeurs pour un fichier ({count}, au plus {maximum}) : '
+                               'réduisez la période ou la sélection')
+    response = StreamingHttpResponse(csv_chunks(labels, moments, grid), content_type='text/csv; charset=utf-8')
+    name = 'gexplore_{}_{}.csv'.format(*(date_text(selection[k])[:10] for k in ('start', 'end')))
+    response['Content-Disposition'] = f'attachment; filename="{name}"'
+    return response
 
 
 def statut(request):

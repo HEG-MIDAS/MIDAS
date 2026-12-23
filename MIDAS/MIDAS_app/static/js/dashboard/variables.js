@@ -49,16 +49,27 @@ dateStart.setDate(dateEnd.getDate() - 30);
 dateStart.setHours(0);
 dateStart.setMinutes(0);
 
+// Date -> value of a datetime-local field (local time)
+function toInputValue(date) {
+    const pad = n => String(n).padStart(2, '0');
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+}
+
+// Value of a datetime-local field (local time) -> UTC ISO text sent to the server
+function inputToUTC(value) {
+    return new Date(value).toISOString();
+}
+
 // ADVANCED
 const startingDate = document.getElementById("startingDate0");
-startingDate.value = dateStart.toISOString().slice(0, -8);
+startingDate.value = toInputValue(dateStart);
 
 const endingDate = document.getElementById("endingDate0");
-endingDate.value = dateEnd.toISOString().slice(0, -8);
+endingDate.value = toInputValue(dateEnd);
 
 // MAP
-let lastStartingDateMap = dateStart.toISOString().slice(0, -8);
-let lastEndingDateMap = dateEnd.toISOString().slice(0, -8);
+let lastStartingDateMap = toInputValue(dateStart);
+let lastEndingDateMap = toInputValue(dateEnd);
 
 const startingDateMap = document.getElementById("startingDateMap");
 startingDateMap.value = lastStartingDateMap

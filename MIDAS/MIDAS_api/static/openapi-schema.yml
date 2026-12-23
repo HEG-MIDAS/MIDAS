@@ -280,7 +280,7 @@ paths:
     post:
       operationId: createSearch
       summary: "Search datas in files"
-      description: "At most 8 stations, 8 parameters and 50 years per request."
+      description: "At most 8 stations, 8 parameters and 50 years per request, and stations × parameters × years ≤ 200 (e.g. 1 station and 4 parameters over 50 years, or 8 stations and 8 parameters over 3 years)."
       parameters: []
       requestBody:
         content:

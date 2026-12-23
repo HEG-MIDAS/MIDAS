@@ -302,17 +302,68 @@ class DataReaderTest(TestCase):
         response = self.post('/api/search/', {'sources': ['source'], 'stations': ['lully'], 'parameters': ['pm10']})
         self.assertEqual(response.json(), {'Source': {'Lully': {'2025-01-01 00:00:00': {'PM10': 3.0}}}})
 
-    def test_dashboard_data_is_json_once_with_hourly_gaps(self):
-        response = self.post('/request-data-dashboard/', {
-            'sources': ['source'], 'stations': ['cointrin'], 'parameters': ['tamb_avg', 'pm10'],
-            'starting_date': '2025-01-01 00:00:00', 'ending_date': '2025-01-01 05:00:00'})
+    def dashboard(self, url='/request-data-dashboard/', **changes):
+        body = {'sources': ['source'], 'stations': ['cointrin'], 'parameters': ['tamb_avg', 'pm10'],
+                'starting_date': '2025-01-01T00:00:00Z', 'ending_date': '2025-01-01T05:00:00Z'}
+        body.update(changes)
+        return self.post(url, body)
+
+    def test_dashboard_series_are_compact(self):
+        response = self.dashboard()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {'Source': {'Cointrin': {
-            'Tamb_Avg*': [['2025-01-01 00:00:00', 1.0], ['2025-01-01 01:00:00', 2.0], ['2025-01-01 02:00:00', ''],
-                          ['2025-01-01 03:00:00', ''], ['2025-01-01 04:00:00', 4.0]],
-            'PM10': [['2025-01-01 01:00:00', 8.0], ['2025-01-01 02:00:00', ''], ['2025-01-01 03:00:00', ''],
-                     ['2025-01-01 04:00:00', 9.0]],
-        }}})
+        data = response.json()
+        self.assertEqual((data['start'], data['end'], data['daily'], data['empty']),
+                         ('2025-01-01T00:00:00Z', '2025-01-01T05:00:00Z', False, []))
+        midnight = 1735689600  # 2025-01-01 00:00 UTC
+        # « Tamb_Avg* » de l'en-tête devient « Tamb_Avg » ; heure manquante = null
+        self.assertEqual(data['series'], [
+            {'source': 'Source', 'station': 'Cointrin', 'parameter': 'Tamb_Avg',
+             'start': midnight, 'step': 3600, 'values': [1.0, 2.0, None, None, 4.0]},
+            {'source': 'Source', 'station': 'Cointrin', 'parameter': 'PM10',
+             'start': midnight + 3600, 'step': 10800, 'values': [8.0, 9.0]},
+        ])
+
+    def test_dashboard_reports_stations_without_data(self):
+        data = self.dashboard(stations=['cointrin', 'lully'], starting_date='2025-06-01T00:00:00Z',
+                              ending_date='2025-06-30T00:00:00Z').json()
+        self.assertEqual((data['series'], data['empty']), ([], ['Cointrin', 'Lully']))
+
+    def test_daily_values(self):
+        import numpy as np
+        from MIDAS_api.data import DAY, daily, daily_reducer
+        # deux jours complets (24 mesures) et un jour à 10 mesures, laissé vide (moins de 75 %)
+        times = np.arange(58) * 3600
+        values = np.arange(58, dtype=float)
+        self.assertEqual([daily_reducer(n) for n in ('Prec_Tot', 'PLU', 'Tamb_Max', 'Tamb_Min', 'Tamb_Avg')],
+                         ['sum', 'sum', 'max', 'min', 'mean'])
+        days, means = daily(times, values, 3600, 'mean')
+        self.assertEqual((days.tolist(), means.tolist()), ([0, DAY], [11.5, 35.5]))
+        self.assertEqual(daily(times, values, 3600, 'sum')[1].tolist(), [276.0, 852.0])
+        self.assertEqual(daily(times, values, 3600, 'max')[1].tolist(), [23.0, 47.0])
+
+    def test_long_periods_are_daily_and_bounded(self):
+        data = self.dashboard(starting_date='2024-01-01T00:00:00Z', ending_date='2026-12-31T00:00:00Z').json()
+        self.assertTrue(data['daily'])
+        self.assertTrue(all(serie.get('daily') for serie in data['series']))
+        # 8 stations × 8 paramètres : 3 ans au plus
+        response = self.dashboard(stations=[f's{i}' for i in range(8)], parameters=[f'p{i}' for i in range(8)],
+                                  starting_date='2020-01-01T00:00:00Z', ending_date='2025-01-01T00:00:00Z')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('limitée à 3 ans', response.json()['error'])
+
+    def test_csv_download_has_hourly_values(self):
+        response = self.dashboard('/download-data-dashboard/')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('attachment; filename="gexplore_2025-01-01_2025-01-01.csv"', response['Content-Disposition'])
+        lines = b''.join(response.streaming_content).decode().splitlines()
+        self.assertEqual(lines, [
+            'gmt,Source - Cointrin - Tamb_Avg,Source - Cointrin - PM10',
+            '2025-01-01 00:00:00,1.0,',
+            '2025-01-01 01:00:00,2.0,8.0',
+            '2025-01-01 04:00:00,4.0,9.0',
+        ])
+        self.assertEqual(self.dashboard('/download-data-dashboard/', starting_date='2025-06-01T00:00:00Z',
+                                        ending_date='2025-06-30T00:00:00Z').status_code, 400)
 
     def test_dashboard_lists(self):
         stations = self.post('/stations-dashboard/', {'sources': ['source']}).json()
