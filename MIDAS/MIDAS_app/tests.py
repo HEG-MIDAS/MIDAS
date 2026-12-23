@@ -90,3 +90,25 @@ class AssetTagTest(TestCase):
 
     def test_unknown_file_has_no_version(self):
         self.assertEqual(self.render('css/inexistant.css'), '/static/css/inexistant.css')
+
+
+class RegistrationDisabledTest(TestCase):
+    """L'inscription est fermée : les comptes sont créés par un administrateur."""
+
+    def setUp(self):
+        status_patch = mock.patch('MIDAS_app.templatetags.sources.unavailable_count', return_value=0)
+        status_patch.start()
+        self.addCleanup(status_patch.stop)
+
+    def test_registration_page_is_gone(self):
+        self.assertEqual(self.client.get('/registration/').status_code, 404)
+        self.assertEqual(self.client.post('/registration/', {'username': 'x'}).status_code, 404)
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_no_registration_link(self):
+        with mock.patch('MIDAS_app.views.requests.get', side_effect=OSError):
+            response = self.client.get('/')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, '/registration')
+        self.assertNotContains(response, 'Inscription')
+        self.assertContains(response, 'href="/login"')
