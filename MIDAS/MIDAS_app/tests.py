@@ -229,3 +229,114 @@ class DashboardLimitsTest(TestCase):
     def test_api_search_is_capped_too(self):
         response = self.post('/api/search/', {'sources': ['s'], 'stations': [f's{i}' for i in range(9)], 'parameters': ['p']})
         self.assertEqual(response.status_code, 400)
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class DataReaderTest(TestCase):
+    """Lecture des CSV (MIDAS_api/data.py) : mêmes réponses qu'avant, en plus rapide, limite respectée."""
+
+    FILES = {
+        'Cointrin/2024_Cointrin.csv': 'gmt,Tamb_Avg*,PM10\n2024-12-31 22:00:00,1.5,\n2024-12-31 23:00:00,nan,7\n',
+        # lignes dans le désordre, trou de deux heures, cellules vides ou illisibles
+        'Cointrin/2025_Cointrin.csv': ('gmt,Tamb_Avg*,PM10\n2025-01-01 01:00:00,2.0,8\n2025-01-01 00:00:00,1.0,\n'
+                                       '2025-01-01 03:00:00,,x\n2025-01-01 04:00:00,4.0,9\n'),
+        # comme Climacity : le fichier d'une année contient une ligne de l'année précédente
+        'Cointrin/2026_Cointrin.csv': 'gmt,Tamb_Avg*,PM10\n2025-12-31 23:00:00,5.0,10\n2026-01-01 00:00:00,6.0,11\n',
+        # dossier dont le nom contient « Cointrin » : ne doit pas être pris pour la station Cointrin
+        'Genève-Cointrin/2025_Genève-Cointrin.csv': 'gmt,Tamb_Avg*\n2025-01-01 00:00:00,99\n',
+        'Lully (GE)/2025_Lully.csv': 'gmt,PM10\n2025-01-01 00:00:00,3\n',
+    }
+
+    def setUp(self):
+        import json
+        from django.core.cache import cache
+        from .models import Parameter, ParametersOfStation, Source, Station
+        cache.clear()
+        self.json = json
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for path, content in self.FILES.items():
+            full = os.path.join(tmp.name, 'transformed', 'Source', path)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, 'w') as f:
+                f.write(content)
+        settings_patch = override_settings(MEDIA_ROOT=tmp.name)
+        settings_patch.enable()
+        self.addCleanup(settings_patch.disable)
+        source = Source.objects.create(name='Source')
+        Source.objects.create(name='Vide')
+        params = [Parameter.objects.create(name='Tamb_Avg'), Parameter.objects.create(name='PM10')]
+        for name in ('Cointrin', 'Genève-Cointrin', 'Lully'):
+            station = Station.objects.create(name=name, source=source)
+            for param in params:
+                ParametersOfStation.objects.create(station=station, parameter=param)
+
+    def post(self, url, body, **extra):
+        return self.client.post(url, self.json.dumps(body), content_type='application/json', **extra)
+
+    def search(self, **changes):
+        body = {'sources': ['source'], 'stations': ['cointrin'], 'parameters': ['tamb_avg', 'pm10']}
+        body.update(changes)
+        response = self.post('/api/search/', body)
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()['Source']['Cointrin']
+
+    def test_period_is_sorted_and_reads_the_neighbour_year(self):
+        rows = self.search(start_date='2025-01-01 00:00:00', end_date='2025-12-31 23:00:00')
+        self.assertEqual(rows, {
+            '2025-01-01 00:00:00': {'Tamb_Avg*': 1.0},
+            '2025-01-01 01:00:00': {'Tamb_Avg*': 2.0, 'PM10': 8.0},
+            '2025-01-01 04:00:00': {'Tamb_Avg*': 4.0, 'PM10': 9.0},
+            '2025-12-31 23:00:00': {'Tamb_Avg*': 5.0, 'PM10': 10.0},
+        })
+        self.assertEqual(list(rows), sorted(rows))
+
+    def test_limit_counts_rows_per_station(self):
+        self.assertEqual(list(self.search(limit=2)), ['2024-12-31 22:00:00', '2024-12-31 23:00:00'])
+        self.assertEqual(list(self.search(limit=2, order='DESC')), ['2025-12-31 23:00:00', '2026-01-01 00:00:00'])
+        self.assertEqual(list(self.search(end_date='2025-01-01 02:00:00', limit=3)),
+                         ['2024-12-31 23:00:00', '2025-01-01 00:00:00', '2025-01-01 01:00:00'])
+        self.assertEqual(list(self.search(start_date='2025-01-01 02:00:00', limit=1)), ['2025-01-01 04:00:00'])
+
+    def test_station_folder_falls_back_to_a_folder_containing_the_name(self):
+        response = self.post('/api/search/', {'sources': ['source'], 'stations': ['lully'], 'parameters': ['pm10']})
+        self.assertEqual(response.json(), {'Source': {'Lully': {'2025-01-01 00:00:00': {'PM10': 3.0}}}})
+
+    def test_dashboard_data_is_json_once_with_hourly_gaps(self):
+        response = self.post('/request-data-dashboard/', {
+            'sources': ['source'], 'stations': ['cointrin'], 'parameters': ['tamb_avg', 'pm10'],
+            'starting_date': '2025-01-01 00:00:00', 'ending_date': '2025-01-01 05:00:00'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'Source': {'Cointrin': {
+            'Tamb_Avg*': [['2025-01-01 00:00:00', 1.0], ['2025-01-01 01:00:00', 2.0], ['2025-01-01 02:00:00', ''],
+                          ['2025-01-01 03:00:00', ''], ['2025-01-01 04:00:00', 4.0]],
+            'PM10': [['2025-01-01 01:00:00', 8.0], ['2025-01-01 02:00:00', ''], ['2025-01-01 03:00:00', ''],
+                     ['2025-01-01 04:00:00', 9.0]],
+        }}})
+
+    def test_dashboard_lists(self):
+        stations = self.post('/stations-dashboard/', {'sources': ['source']}).json()
+        self.assertEqual([s['slug'] for s in stations], ['cointrin', 'geneve_cointrin', 'lully'])
+        self.assertEqual(stations[0]['source'], {'name': 'Source', 'slug': 'source'})
+        self.assertEqual(self.post('/stations-dashboard/', {'sources': ['vide']}).json(), [])
+        params = self.post('/parameters-dashboard/', {'sources': ['source'], 'stations': ['cointrin', 'lully']}).json()
+        self.assertEqual([(p['slug'], p['station'], p['source']) for p in params],
+                         [('tamb_avg', 'cointrin,lully', 'source,source'), ('pm10', 'cointrin,lully', 'source,source')])
+
+    def test_large_responses_are_compressed(self):
+        response = self.post('/api/search/', {'sources': ['source'], 'stations': ['cointrin'], 'parameters': ['tamb_avg', 'pm10'],
+                                              'start_date': '2024-01-01 00:00:00', 'end_date': '2026-12-31 23:00:00'},
+                             HTTP_ACCEPT_ENCODING='gzip')
+        self.assertEqual(response['Content-Encoding'], 'gzip')
+
+    def test_station_list_query_count_does_not_grow(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from .models import Source, Station
+        with CaptureQueriesContext(connection) as before:
+            self.client.get('/api/stations/')
+        for i in range(5):
+            Station.objects.create(name=f'Autre {i}', source=Source.objects.get(name='Vide'))
+        with CaptureQueriesContext(connection) as after:
+            self.assertEqual(len(self.client.get('/api/stations/').json()), 8)
+        self.assertEqual(len(before), len(after))

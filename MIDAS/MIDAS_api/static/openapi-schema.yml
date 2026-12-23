@@ -518,6 +518,7 @@ components:
             type: number
             minimum: 1
             maximum: 100
+            description: Number of rows (timestamps) per station, ignored when both dates are given. Default 20.
         order:
             type: string
             enum: [ASC, DESC]

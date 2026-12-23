@@ -1,22 +1,19 @@
-import numpy as np
 import datetime
-import requests
 from hashlib import sha256
-from os import listdir
-from os.path import isdir,join
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import BasePermission, IsAuthenticated, SAFE_METHODS
 from rest_framework import views
 from rest_framework.response import Response
 from rest_framework import authentication
 from rest_framework import generics
-from django.conf import settings
-from .serializers import StatusSerializer, SourceSerializer, StationSerializer, ParameterSerializer, ParametersOfStationSerializer, FavoriteGroupSerializer, ParametersOfStationStationsSerializer
-from MIDAS_app.models import Source, Station, Parameter, ParametersOfStation, GroupOfFavorite, Token
+from .serializers import StatusSerializer, SourceSerializer, StationSerializer, ParameterSerializer, FavoriteGroupSerializer, ParametersOfStationStationsSerializer
+from django.db.models import Prefetch
+from MIDAS_app.models import Source, Station, Parameter, ParametersOfStation, GroupOfFavorite, Favorite, Token
 from MIDAS_app.source_status import SOURCES, unavailable_count
 from MIDAS_app.visits import log_visit
 from rest_framework import exceptions
 from rest_framework.throttling import BaseThrottle, UserRateThrottle,AnonRateThrottle
+from .data import search
 from .limits import parse_date, period_error, selection_error
 
 
@@ -123,14 +120,14 @@ class SearchView(views.APIView):
             If specified alongside start_date, limit is overriden
             If specified alone, override order to DESC
         limit: int
-            number of value to display. (default 20, max 100)
+            number of rows (timestamps) per station. (default 20, max 100)
         order: str
             order in which the file is read (default ASC, choice [ASC, DESC])
 
         Returns
         -------
         json
-            list of values for the corresponding parameters in json format
+            source -> station -> timestamp -> parameters
         """
         if('sources' not in request.data or 'stations' not in request.data or 'parameters' not in request.data):
             return Response({"error":"Missing POST body"}, status=400)
@@ -139,11 +136,6 @@ class SearchView(views.APIView):
         error = selection_error(request.data['sources'], request.data['stations'], request.data['parameters'])
         if error:
             return Response({"error": error}, status=400)
-        results = {}
-        # Get the folder for transformed files
-        transformedFolder = join(settings.MEDIA_ROOT,'transformed')
-        # Get all the sources we have
-        allSources = listdir(transformedFolder)
         # Get required params
         sources = request.data["sources"]
         stations = request.data["stations"]
@@ -151,7 +143,7 @@ class SearchView(views.APIView):
         # Set default (Might be better to move to settings?)
         limitDefault = 20
         orderDefault = 'ASC'
-        # Setting the optional values
+        # Setting the optional values : limit = number of rows (timestamps) per station
         limitMax = request.data["limit"] if ('limit' in request.data) else limitDefault
         limitMax = limitMax if (type(limitMax) is int) else limitDefault
         limitMax = limitMax if limitMax > 0 else 1
@@ -160,123 +152,29 @@ class SearchView(views.APIView):
         order = order if (order in ['ASC','DESC']) else orderDefault
         # Date
         try:
-            # Cinvert Date and retrieve only the year
             start_date = parse_date(request.data["start_date"]) if ('start_date' in request.data) else None
             end_date = parse_date(request.data["end_date"]) if ('end_date' in request.data) else None
-            start_year = start_date.year if start_date != None else None
-            end_year = end_date.year if end_date != None else None
-            # Deal with limit and order depending on the dates
-            if(start_date != None and end_date != None):
-                # Don't use the limit if both start and end date exists
-                limitMax = None
-                error = period_error(start_date, end_date)
-                if error:
-                    return Response({"error": error}, status=400)
-            # If only end date is giving, get <limit> from the end of the file
-            elif(start_date == None and end_date != None):
-                order = 'DESC'
-            # If only start date is giving, get <limit> from the beginning of the file
-            elif(start_date != None and end_date == None):
-                order = 'ASC'
-        except:
+        except (TypeError, ValueError):
             return Response({"error":"Incorrect Date"}, status=400)
-        # Get a list of all parameters
-        parameterQuery = Parameter.objects.filter(slug__in=parameters)
-        parameterSerializer = ParameterSerializer(parameterQuery,many=True)
-        parameterData = parameterSerializer.data
-        parametersList = []
-        for param in parameterData:
-            parametersList.append(param["id"])
+        # Deal with limit and order depending on the dates
+        if(start_date != None and end_date != None):
+            # Don't use the limit if both start and end date exists
+            limitMax = None
+            error = period_error(start_date, end_date)
+            if error:
+                return Response({"error": error}, status=400)
+        # If only end date is giving, get <limit> from the end
+        elif(start_date == None and end_date != None):
+            order = 'DESC'
+        # If only start date is giving, get <limit> from the beginning
+        elif(start_date != None and end_date == None):
+            order = 'ASC'
 
-        for source in sources:
-            # General try, catch, might be worth separating?
-            try:
-                # Get the source and station corresponding to the parameters
-                sourceQuery = Source.objects.get(slug=source)
-                sourceSerializer = SourceSerializer(sourceQuery)
-                sourceData = sourceSerializer.data
-                stationQuery = Station.objects.filter(slug__in=stations).filter(source=sourceQuery)
-                stationSerializer = StationSerializer(stationQuery,many=True)
-                stationData = stationSerializer.data
-                if(len(stationData) < 1 or len(sourceData) < 1):
-                    raise Exception
-                # Check if source in db has a folder
-                if(sourceData["name"] in allSources):
-                    results[sourceData["name"]] = {}
-                    sourceFolder = join(transformedFolder,sourceData["name"])
-                    for station in stationData:
-                        # Filter the station file
-                        matchingStation = [s for s in listdir(sourceFolder) if station["name"] in s]
-                        if(len(matchingStation) > 0):
-                            stationFolder = join(sourceFolder,matchingStation[0])
-                            results[sourceData["name"]][station["name"]] = {}
-                            # Retrieve list of params for the station
-                            stationParam = Station.objects.get(slug=station["slug"])
-                            paramStationQuery = ParametersOfStation.objects.filter(station=stationParam).filter(parameter__in=parametersList)
-                            paramStationSerializer = ParametersOfStationSerializer(paramStationQuery,many=True)
-                            paramStationData = paramStationSerializer.data
-                            # Create a list of the parameters we need
-                            paramList = []
-                            for param in paramStationData:
-                                p = list(filter(lambda p: p["id"] == param["parameter"],parameterData))
-                                paramList.append(p[0]["name"])
-                            # Complete date depending on files found
-                            if(start_year == None):
-                                start_year = min(map(lambda x:x.split('_')[0],listdir(stationFolder)))
-                                start_date = datetime.datetime(int(start_year),1,1,0,0,0)
-                            if(end_year == None):
-                                end_year = max(map(lambda x:x.split('_')[0],listdir(stationFolder)))
-                                end_date = datetime.datetime(int(end_year),12,31,23,59,59)
-                            # Filter file list
-                            listFiles = [f for f in listdir(stationFolder) if f.endswith('.csv') and not f.startswith('.')]
-                            fileList = list(filter(lambda x: int(x.split('_')[0])>=int(start_year) and int(x.split('_')[0]) <= int(end_year),listFiles))
-                            # Reverse file order if order id DESC
-                            if order == "DESC":
-                                fileList = list(reversed(fileList))
-                            # FILE MANIPULATION
-                            for file in fileList:
-                                file = open(join(stationFolder,file))
-                                # Filter Header to retrieve the index when we split
-                                header = file.readline().strip().split(",")
-                                headerIndex = []
-                                for i in range(1,len(header)):
-                                    p = header[i].strip('*')
-                                    if(p in paramList):
-                                        headerIndex.append(i)
-                                limit = 0
-                                lines = file.readlines()
-                                # Reverse the file
-                                if(order == 'DESC'):
-                                    lines = reversed(lines)
-                                for line in lines:
-                                    l = line.strip().split(",")
-
-                                    # If the start and end date exist and the line date isn't between them
-                                    t = datetime.datetime.strptime(l[0],"%Y-%m-%d %H:%M:%S")
-                                    if(start_date != None and end_date != None and not start_date <= datetime.datetime.strptime(l[0],"%Y-%m-%d %H:%M:%S") <= end_date):
-                                        continue
-                                    for index in headerIndex:
-                                        if(l[index] != "" and l[index] != " "):
-                                            if l[0] not in results[sourceData["name"]][station["name"]]:
-                                                results[sourceData["name"]][station["name"]][l[0]] = {}
-                                            results[sourceData["name"]][station["name"]][l[0]][header[index]] = np.double(l[index])
-                                            limit += 1
-                                    if(limitMax != None and limit == limitMax):
-                                        break
-                                file.close()
-                        else:
-                            return Response({"error":"No matching station found"}, status=400)
-            except:
-                pass
-                #return Response({"error":"An error occured"}, status=500)
-
-        if(len(results)>0):
-            for source in results:
-                for station in results[source]:
-                    results[source][station] =dict(sorted(results[source][station].items(), key=lambda item: datetime.datetime.strptime(item[0], "%Y-%m-%d %H:%M:%S")))
-            return Response(results, status=200)
-
-        return Response({"error":"No Data found"}, status=400)
+        found, error = search(sources, stations, parameters, start_date, end_date, limitMax, order == 'DESC')
+        if error:
+            return Response({"error": error}, status=400)
+        results = {source: {station: dict(rows) for station, rows in found[source].items()} for source in found}
+        return Response(results, status=200)
 
 
 class FilterView(views.APIView):
@@ -301,34 +199,17 @@ class FilterView(views.APIView):
             list of stations or parameters for the corresponding parameters in json format
             source -> station -> timestamp -> parameters
         """
-        data = []
         if('stations' in request.data):
-            stations = request.data['stations']
-            if(type(stations) is list):
-                station = list(Station.objects.filter(slug__in=stations).values_list('id', flat=True))
-            elif(type(stations) is str):
-                station = list(Station.objects.filter(slug=stations).values_list('id', flat=True))
-            query = ParametersOfStation.objects.filter(station__in=station)
-            serializer = ParametersOfStationSerializer(query,many=True)
-            for ser in serializer.data:
-                if(ser['parameter'] not in data):
-                    data.append(ser['parameter'])
-            query = Parameter.objects.filter(id__in=data)
-            serializer = ParameterSerializer(query,many=True)
-            data = serializer.data
-            for d in data:
-                query = ParametersOfStation.objects.filter(parameter=d['id'],station__in=station)
-                serializer = ParametersOfStationStationsSerializer(query,many=True)
-                d['stations'] = serializer.data
+            station_slugs = slug_list(request.data['stations'])
+            if station_slugs is None:
+                return Response({"error":"stations needs to be array or string"}, status=400)
+            data = parameters_with_stations(station_slugs)
         elif('sources' in request.data):
-            sources = request.data['sources']
-            if(type(sources) is list):
-                source = list(Source.objects.filter(slug__in=sources).values_list('id', flat=True))
-            elif(type(sources) is str):
-                source = list(Source.objects.filter(slug=sources).values_list('id', flat=True))
-            query = Station.objects.filter(source__in=source)
-            serializer = StationSerializer(query,many=True)
-            data = serializer.data
+            source_slugs = slug_list(request.data['sources'])
+            if source_slugs is None:
+                return Response({"error":"sources needs to be array or string"}, status=400)
+            query = stations_queryset().filter(source__slug__in=source_slugs)
+            data = StationSerializer(query,many=True).data
         else:
             return Response({"error":"No POST body found"}, status=400)
 
@@ -338,10 +219,46 @@ class FilterView(views.APIView):
             return Response({"error":"No content found"}, status=400)
 
 
+def slug_list(value):
+    """Liste de slugs à partir d'un texte ou d'une liste de textes ; None si la valeur est mal formée."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return value
+    return None
+
+
+def stations_queryset():
+    """Stations avec leur source et leurs paramètres, en 3 requêtes au lieu d'une par station."""
+    links = ParametersOfStation.objects.select_related('parameter').order_by('id')
+    return (Station.objects.select_related('source').order_by('id')
+            .prefetch_related(Prefetch('parameters_of_station', queryset=links)))
+
+
+def parameter_groups(station_slugs):
+    """[(paramètre, [liens vers les stations])] pour les stations données, dans l'ordre des id."""
+    links = (ParametersOfStation.objects.filter(station__slug__in=station_slugs)
+             .select_related('parameter', 'station__source').order_by('parameter_id', 'id'))
+    groups = {}
+    for link in links:
+        groups.setdefault(link.parameter_id, (link.parameter, []))[1].append(link)
+    return list(groups.values())
+
+
+def parameters_with_stations(station_slugs):
+    """Paramètres des stations données, chacun avec la liste des stations qui le mesurent."""
+    data = []
+    for parameter, links in parameter_groups(station_slugs):
+        item = ParameterSerializer(parameter).data
+        item['stations'] = ParametersOfStationStationsSerializer(links, many=True).data
+        data.append(item)
+    return data
+
+
 class SourceList(generics.ListAPIView):
     """List all Sources
     """
-    queryset = Source.objects.all()
+    queryset = Source.objects.order_by('id').prefetch_related(Prefetch('station', queryset=Station.objects.order_by('id')))
     serializer_class = SourceSerializer
     authentication_classes = [SessionAuthentication,MidasTokenAuthentication]
     throttle_classes = [LocalThrottle,UserRateThrottle]
@@ -350,7 +267,7 @@ class SourceList(generics.ListAPIView):
 class SourceDetail(generics.RetrieveAPIView):
     """Retrieve a specific Source by the slug or the id
     """
-    queryset = Source.objects.all()
+    queryset = Source.objects.order_by('id').prefetch_related(Prefetch('station', queryset=Station.objects.order_by('id')))
     serializer_class = SourceSerializer
     authentication_classes = [SessionAuthentication,MidasTokenAuthentication]
     throttle_classes = [LocalThrottle,UserRateThrottle]
@@ -359,7 +276,7 @@ class SourceDetail(generics.RetrieveAPIView):
 class StationList(generics.ListAPIView):
     """List all Stations
     """
-    queryset = Station.objects.all()
+    queryset = stations_queryset()
     serializer_class = StationSerializer
     authentication_classes = [SessionAuthentication,MidasTokenAuthentication]
     throttle_classes = [LocalThrottle,UserRateThrottle]
@@ -368,7 +285,7 @@ class StationList(generics.ListAPIView):
 class StationDetail(generics.RetrieveAPIView):
     """Retrieve a specific Station by the slug
     """
-    queryset = Station.objects.all()
+    queryset = stations_queryset()
     serializer_class = StationSerializer
     authentication_classes = [SessionAuthentication,MidasTokenAuthentication]
     throttle_classes = [LocalThrottle,UserRateThrottle]
@@ -392,6 +309,14 @@ class ParameterDetail(generics.RetrieveAPIView):
     throttle_classes = [LocalThrottle,UserRateThrottle]
 
 
+def favorite_groups(user):
+    """Groupes de favoris d'un utilisateur, avec favoris, stations et paramètres préchargés."""
+    links = ParametersOfStation.objects.select_related('station', 'parameter')
+    favorites = Favorite.objects.prefetch_related(Prefetch('parameters_of_station', queryset=links))
+    return (GroupOfFavorite.objects.filter(user=user).select_related('user')
+            .prefetch_related(Prefetch('favorite', queryset=favorites)))
+
+
 class FavoriteGroupList(generics.ListAPIView):
     """List the favorite groups of the authenticated user
     """
@@ -401,7 +326,7 @@ class FavoriteGroupList(generics.ListAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return GroupOfFavorite.objects.filter(user=self.request.user)
+        return favorite_groups(self.request.user)
 
 class FavoriteGroupDetail(generics.RetrieveAPIView):
     """Retrieve one favorite group of the authenticated user by the slug or the id
@@ -412,4 +337,4 @@ class FavoriteGroupDetail(generics.RetrieveAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return GroupOfFavorite.objects.filter(user=self.request.user)
+        return favorite_groups(self.request.user)

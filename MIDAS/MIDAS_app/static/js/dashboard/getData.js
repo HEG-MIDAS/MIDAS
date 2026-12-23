@@ -25,9 +25,7 @@ async function requestStations(options, idx){
         // Handle json response
         return response.json();
     })
-    .then(function(responseJSONData) {
-        // Parse JSON
-        var jsonData = JSON.parse(responseJSONData);
+    .then(function(jsonData) {
         // Array that will contain all the slugs of the stations of the request
         var stationsSlug = [];
         var accordionStations = document.getElementById("accordionStations"+idx.toString());
@@ -113,9 +111,7 @@ function requestParameters(options, idx){
         // Get a response on JSON format
         return response.json();
     })
-    .then(function(responseJSONData) {
-        // Parse the JSON response
-        var jsonData = JSON.parse(responseJSONData);
+    .then(function(jsonData) {
         // Array that will serve to know which parameters were in the request (we will use the slug)
         var parametersSlug = [];
         var accordionParameters = document.getElementById("accordionParameters"+idx.toString());
@@ -214,13 +210,11 @@ async function requestDataFetch(options){
         )
     })
     .then(function(response) {
-        // Get a JSON response
+        // Error (400, 429...) : undefined, the dashboard shows its error message
+        if (!response.ok) {
+            throw new Error('request-data-dashboard: ' + response.status);
+        }
         return response.json();
-    })
-    .then(function(responseJSONData) {
-        // Parse JSON response
-        var jsonData = JSON.parse(responseJSONData);
-        return jsonData;
     }).catch(error => console.log(error));
 }
 
@@ -243,10 +237,6 @@ async function requestStationsSimplified(options){
     .then(function(response) {
         // Handle json response
         return response.json();
-    })
-    .then(function(responseJSONData) {
-        // Parse JSON
-        return JSON.parse(responseJSONData);
     });
 }
 
@@ -265,9 +255,5 @@ async function requestParametersSimplified(options){
     .then(function(response) {
         // Get a response on JSON format
         return response.json();
-    })
-    .then(function(responseJSONData) {
-        // Parse the JSON response
-        return JSON.parse(responseJSONData);
     });
 }
