@@ -44,6 +44,13 @@ class StationSerializer(serializers.ModelSerializer):
         model = Station
         fields = ['id','name','slug','source','infos','latitude','longitude','height', 'coordinates_exact','parameters_list']
 
+# Liste de stations du tableau de bord (sans les paramètres)
+class StationDashboardSerializer(serializers.ModelSerializer):
+    source = Source4Serializer()
+    class Meta:
+        model = Station
+        fields = ['source', 'name', 'slug', 'latitude', 'longitude', 'coordinates_exact']
+
 # Favorites
 class ParametersOfStationFavoriteSerializer(serializers.ModelSerializer):
     parameter = serializers.ReadOnlyField(source='parameter.name')

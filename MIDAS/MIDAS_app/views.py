@@ -8,38 +8,31 @@ import django
 import datetime
 from wsgiref import headers
 import requests
-from django.http import HttpRequest, HttpResponse, FileResponse, Http404, JsonResponse
+from django.http import HttpResponse, FileResponse, Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.conf import settings
 from django.contrib.auth.decorators import login_required, user_passes_test
 from os import listdir
 from os.path import isfile, join, splitext
 from .forms import DateSelection, TokenForm
-from .models import GroupOfFavorite, Favorite, Token, Source
+from .models import GroupOfFavorite, Favorite, Token, Source, Station
 from MIDAS_app.models import Favorite, User
 from django.middleware import csrf
 from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_http_methods
 import random
-from MIDAS_api.views import *
-from rest_framework.request import Request
+from MIDAS_api.data import hourly_series, search
+from MIDAS_api.serializers import StationDashboardSerializer
+from MIDAS_api.views import parameter_groups
 from django.contrib import messages
 from . import update_db
 from .source_status import source_name, is_available, statuses
-import time
 from .visits import log_visit
 from MIDAS_api.limits import (GlobalRateThrottle, SessionRateThrottle, parse_date, period_error,
                               selection_error, throttled)
 import threading
-import decimal
 
-
-class DecimalEncoder(json.JSONEncoder):
-    def default(self, o):
-        if isinstance(o, decimal.Decimal):
-            return str(o)
-        return super(DecimalEncoder, self).default(o)
-    
 
 def index(request):
     log_visit(request, request.user)
@@ -73,13 +66,13 @@ def too_many_requests(wait):
     return response
 
 
+@gzip_page
 @require_http_methods(["POST"])
 def stations_dashboard(request):
     log_visit(request, request.user)
     wait = throttled(request, SessionRateThrottle('dashboard'), GlobalRateThrottle('dashboard_global'))
     if wait:
         return too_many_requests(wait)
-    data = []
 
     jsonData = json_body(request)
     if jsonData is None:
@@ -88,30 +81,18 @@ def stations_dashboard(request):
     if not (isinstance(sources, str) or is_text_list(sources)):
         return dashboard_error('sources : liste de textes attendue')
 
-    request_user = request.user
-
-    request = HttpRequest()
-    new_request = Request(request)
-    new_request.method = 'POST'
-    new_request.data['sources'] = sources
-
-    new_request.user = request_user
-
-    data_stations_response = json.loads(json.dumps(FilterView().post(new_request).data))
-    # print(data_stations_response)
-    for station in data_stations_response:
-        data.append({'source': station['source'], 'name': station['name'], 'slug': station['slug'], 'latitude': station['latitude'], 'longitude': station['longitude'], 'coordinates_exact': station['coordinates_exact']})
-
-    return JsonResponse(json.dumps(data), safe=False)
+    source_slugs = [sources] if isinstance(sources, str) else sources
+    stations = Station.objects.filter(source__slug__in=source_slugs).select_related('source').order_by('id')
+    return JsonResponse(StationDashboardSerializer(stations, many=True).data, safe=False)
 
 
+@gzip_page
 @require_http_methods(["POST"])
 def parameters_dashboard(request):
     log_visit(request, request.user)
     wait = throttled(request, SessionRateThrottle('dashboard'), GlobalRateThrottle('dashboard_global'))
     if wait:
         return too_many_requests(wait)
-    data = []
 
     jsonData = json_body(request)
     if jsonData is None:
@@ -122,40 +103,23 @@ def parameters_dashboard(request):
         if not (value is None or isinstance(value, str) or is_text_list(value)):
             return dashboard_error('sources et stations : listes de textes attendues')
 
-    request_user = request.user
-
-    request = HttpRequest()
-    new_request = Request(request)
-    new_request.method = 'POST'
-    new_request.data['sources'] = sources
-    new_request.data['stations'] = stations
-
-    new_request.user = request_user
-
-    # print(FilterView().post(new_request).data)
-
-    data_parameters_response = json.loads(json.dumps(FilterView().post(new_request).data, cls=DecimalEncoder))
-    # print(data_parameters_response)
-    for parameter in data_parameters_response:
-        stations_tmp = []
-        sources_tmp = []
-
-        for station in parameter['stations']:
-            stations_tmp.append(station['slug'])
-            sources_tmp.append(station['source']['slug'])
-
-        data.append({'source': ','.join(sources_tmp), 'station': ','.join(stations_tmp), 'name': parameter['name'], 'slug': parameter['slug'], 'infos': parameter['infos']})
-
-    return JsonResponse(json.dumps(data), safe=False)
+    if stations is None:
+        return JsonResponse([], safe=False)
+    data = []
+    for parameter, links in parameter_groups([stations] if isinstance(stations, str) else stations):
+        data.append({'source': ','.join(link.station.source.slug for link in links),
+                     'station': ','.join(link.station.slug for link in links),
+                     'name': parameter.name, 'slug': parameter.slug, 'infos': parameter.infos})
+    return JsonResponse(data, safe=False)
 
 
+@gzip_page
 @require_http_methods(["POST"])
 def request_data_dasboard(request):
     log_visit(request, request.user)
     wait = throttled(request, SessionRateThrottle('dashboard_data'), GlobalRateThrottle('dashboard_data_global'))
     if wait:
         return too_many_requests(wait)
-    data = []
 
     jsonData = json_body(request)
     if jsonData is None:
@@ -178,51 +142,13 @@ def request_data_dasboard(request):
     if error:
         return dashboard_error(error)
 
-    request_user = request.user
-
-    request = HttpRequest()
-    new_request = Request(request)
-    new_request.method = 'POST'
-    new_request.data['sources'] = sources
-    new_request.data['stations'] = stations
-    new_request.data['parameters'] = parameters
-    new_request.data['start_date'] = starting_date
-    new_request.data['end_date'] = ending_date
-
-    new_request.user = request_user
-
-    search_response = SearchView().post(new_request)
-    if search_response.status_code != 200:
-        return dashboard_error(search_response.data.get('error', 'Aucune donnée'), search_response.status_code)
-    data_stations_response = json.loads(json.dumps(search_response.data))
-    formatted_data = {}
-
-    for source in data_stations_response:
-        formatted_data_source = {}
-        for station in data_stations_response[str(source)]:
-            formatted_data_station = {}
-            last_hour = time.strftime("%Y-%m-%d %H:%M:%S")
-            for hour in data_stations_response[str(source)][str(station)]:
-                for parameter in data_stations_response[str(source)][str(station)][str(hour)]:
-                    if str(parameter) not in formatted_data_station:
-                        formatted_data_station[str(parameter)] = [[hour, data_stations_response[str(source)][str(station)][str(hour)][str(parameter)]]]
-                        # print("If : " + hour)
-                    else:
-                        #if formatted_data_station[str(parameter)][-1] != [] and (datetime.datetime.strptime(hour, '%Y-%m-%d %H:%M:%S')-datetime.datetime.strptime(formatted_data_station[str(parameter)][-1][0], '%Y-%m-%d %H:%M:%S')) == datetime.timedelta(hours=1):
-                        while (datetime.datetime.strptime(last_hour, '%Y-%m-%d %H:%M:%S') + datetime.timedelta(hours=1) < datetime.datetime.strptime(hour, '%Y-%m-%d %H:%M:%S')):
-                            last_hour = (datetime.datetime.strptime(last_hour, '%Y-%m-%d %H:%M:%S') + datetime.timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S')
-                            formatted_data_station[str(parameter)].append([last_hour, ""])
-                            # print(last_hour)
-
-                        formatted_data_station[str(parameter)].append([hour, data_stations_response[str(source)][str(station)][str(hour)][str(parameter)]])
-                        # print("Else : " + hour)
-                        #else:
-                            #formatted_data_station[str(parameter)].append([])
-                    last_hour = hour # datetime.datetime.strptime(hour, '%Y-%m-%d')
-            formatted_data_source[str(station)] = formatted_data_station
-        formatted_data[str(source)] = formatted_data_source
-
-    return JsonResponse(json.dumps(formatted_data), safe=False)
+    found, error = search(sources, stations, parameters, start, end)
+    if error:
+        return dashboard_error(error)
+    # {source: {station: {paramètre: [[heure, valeur], ...]}}}, heures manquantes à ""
+    formatted = {source: {station: hourly_series(rows) for station, rows in found[source].items()}
+                 for source in found}
+    return JsonResponse(formatted)
 
 
 def statut(request):
