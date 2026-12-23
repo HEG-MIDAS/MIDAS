@@ -1,124 +1,82 @@
 {% extends 'layouts/base.html' %}
-{% load assets %}
-{% load static %}
-{% block extracss %}
-    <link rel="stylesheet" href="{% asset 'css/about.css' %}">
-{% endblock %}
-
-{% block extrajs %}
-    <script src="/static/lib/echarts/echarts.js" charset="utf-8"></script>
-{% endblock %}
+{% block title %}À propos — GExplore{% endblock %}
 
 {% block body_content %}
+<div class="gx-page">
+    <h1 class="gx-title">À propos</h1>
+    <p class="gx-lead">Une seule interface et une seule API pour les données climatiques et hydrologiques du Grand Genève.</p>
 
-<div class="about-text">
-    <p class="h1">A propos</p>
-    <p>
-        <p class="h4">Contexte</p>
-        <br>
+    <div class="gx-prose">
+        <h2>Contexte</h2>
         <p>
-            GExplore est une application web qui permet de représenter des données microclimatiques collectées parmis différentes sources
-            dans le but de permettre son utilisation par des professionnels souhaitant visualiser et travailler avec des données de ce type.
-            Ainsi, GExplore permet d'accéder aux données de différentes sources au travers d’une seule <a href="https://gexplore.ch/api/doc/">API</a>.
+            GExplore est une application web qui permet de représenter des données microclimatiques collectées parmis différentes sources dans le but de permettre son utilisation par des professionnels souhaitant visualiser et travailler avec des données de ce type. Ainsi, GExplore permet d'accéder aux données de différentes sources au travers d’une seule <a href="https://gexplore.ch/api/doc/">API</a>.
         </p>
-
         <p>
-            Actuellement la récolte des données s’effectue auprès des sources suivantes :
-            <a href="https://www.climacity.org/">Climacity</a>,
-            <a href="https://www.ge.ch/connaitre-qualite-air-geneve/donnees-qualite-air-recherches-personnalisees">SABRA</a>,
-            la <a href="https://vhg.ch/">Veille hydrologique de l'OCEau</a> (VHG),
-            <a href="https://opendatadocs.meteoswiss.ch/">MétéoSuisse</a>,
-            <a href="https://www.agrometeo.ch/">Agrometeo</a>,
-            l'<a href="https://www.hydrodaten.admin.ch/">OFEV</a> et
-            <a href="https://www.alplakes.eawag.ch/">Alplakes</a>.
-            Les données sont harmonisées : une valeur par heure, en heure UTC, avec les mêmes noms de paramètres
-            d'une source à l'autre (voir les crédits ci-dessous).
+            Actuellement la récolte des données s’effectue auprès des sources suivantes : <a href="https://www.climacity.org/">Climacity</a>, <a href="https://www.ge.ch/connaitre-qualite-air-geneve/donnees-qualite-air-recherches-personnalisees">SABRA</a>, la <a href="https://vhg.ch/">Veille hydrologique de l'OCEau</a> (VHG), <a href="https://opendatadocs.meteoswiss.ch/">MétéoSuisse</a>, <a href="https://www.agrometeo.ch/">Agrometeo</a>, l'<a href="https://www.hydrodaten.admin.ch/">OFEV</a> et <a href="https://www.alplakes.eawag.ch/">Alplakes</a>. Les données sont harmonisées : une valeur par heure, en heure UTC, avec les mêmes noms de paramètres d'une source à l'autre (voir les crédits ci-dessous).
         </p>
-
         <p>
-            Ce travail s'inscrit dans le projet 
-            <a href="https://www.hes-so.ch/la-hes-so/developpement-durable/projets/detail-projet/midas-un-projet-de-recherche-sur-le-climat-urbain-a-geneve">MIDAS (MIcroclimate DAta Stories)</a>
-            porté par la Haute école de gestion (HEG)
-            et la Haute école du paysage, d'ingénierie et d'architecture (HEPIA) de Genève.
-            Il s'agit d'un projet de recherche scientifique sur le climat urbain.
+            Ce travail s'inscrit dans le projet <a href="https://www.hes-so.ch/la-hes-so/developpement-durable/projets/detail-projet/midas-un-projet-de-recherche-sur-le-climat-urbain-a-geneve">MIDAS (MIcroclimate DAta Stories)</a> porté par la Haute école de gestion (HEG) et la Haute école du paysage, d'ingénierie et d'architecture (HEPIA) de Genève. Il s'agit d'un projet de recherche scientifique sur le climat urbain.
         </p>
+    </div>
 
-
-        <p class="h4" id="credits">Crédits</p>
-        <br>
-        <p>
-            GExplore réutilise des données publiques. Elles restent la propriété de leurs fournisseurs, qui en définissent
-            les conditions d'utilisation ; toute réutilisation des données téléchargées depuis GExplore doit mentionner la source
-            indiquée ci-dessous.
+    <section class="mt-12" aria-labelledby="credits">
+        <h2 id="credits" class="font-display text-xl font-bold text-strong">Crédits</h2>
+        <p class="mt-3 max-w-3xl leading-relaxed">
+            GExplore réutilise des données publiques. Elles restent la propriété de leurs fournisseurs, qui en définissent les conditions d'utilisation ; toute réutilisation des données téléchargées depuis GExplore doit mentionner la source indiquée ci-dessous.
         </p>
-        <div class="credits">
-            <div class="credit">
-                <p class="credit-name"><a href="https://www.climacity.org/">Climacity</a></p>
-                <p>Haute école du paysage, d'ingénierie et d'architecture de Genève (HEPIA).
-                    Station météorologique de la Prairie de l'HEPIA.</p>
-                <p class="credit-mention">Source : Climacity, HEPIA</p>
-            </div>
-            <div class="credit">
-                <p class="credit-name"><a href="https://www.ge.ch/connaitre-qualite-air-geneve/donnees-qualite-air-recherches-personnalisees">SABRA</a></p>
-                <p>Service de l'air, du bruit et des rayonnements non ionisants, État de Genève.
-                    Qualité de l'air du réseau d'observation genevois (<a href="https://www.ropag-data.ch/">ROPAG</a>).</p>
-                <p class="credit-mention">Source : SABRA, État de Genève</p>
-            </div>
-            <div class="credit">
-                <p class="credit-name"><a href="https://vhg.ch/">Veille hydrologique (VHG)</a></p>
-                <p>Office cantonal de l'eau (OCEau), État de Genève ; plateforme Tetraedre.
-                    Débits, niveaux, températures de l'eau et pluviométrie des cours d'eau genevois.
-                    Les 7 derniers jours sont des valeurs brutes non validées, remplacées par les valeurs validées dès leur publication.</p>
-                <p class="credit-mention">Source : OCEau, État de Genève (vhg.ch)</p>
-            </div>
-            <div class="credit">
-                <p class="credit-name"><a href="https://opendatadocs.meteoswiss.ch/">MétéoSuisse</a></p>
-                <p>Office fédéral de météorologie et de climatologie. Station de Genève-Cointrin, précipitations et neige de
-                    Genève-Aïre et Jussy, pollen de Genève, série climatique homogène de Genève et phénologie de Cartigny et Versoix.
-                    Licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>.</p>
-                <p class="credit-mention">Source : MétéoSuisse</p>
-            </div>
-            <div class="credit">
-                <p class="credit-name"><a href="https://www.agrometeo.ch/">Agrometeo</a></p>
-                <p>Agroscope, centre de compétences de la Confédération pour la recherche agricole.
-                    Onze stations agrométéorologiques du canton. Utilisation libre avec mention de la source ;
-                    une utilisation commerciale demande l'autorisation d'Agroscope.</p>
-                <p class="credit-mention">Source : Agrometeo, Agroscope</p>
-            </div>
-            <div class="credit">
-                <p class="credit-name"><a href="https://www.hydrodaten.admin.ch/">OFEV</a></p>
-                <p>Office fédéral de l'environnement, division Hydrologie. Débit, niveau et température de l'eau du Léman,
-                    du Rhône, de l'Arve et de l'Allondon, via <a href="https://lindas.admin.ch/">LINDAS</a>
-                    et hydrodaten.admin.ch. Données provisoires, non validées.</p>
-                <p class="credit-mention">Source : OFEV</p>
-            </div>
-            <div class="credit">
-                <p class="credit-name"><a href="https://www.alplakes.eawag.ch/">Alplakes</a></p>
-                <p>Institut fédéral suisse des sciences et technologies de l'eau (Eawag). Température de l'eau du Léman
-                    calculée par le modèle hydrodynamique Delft3D (ce ne sont pas des mesures).
-                    Licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>.</p>
-                <p class="credit-mention">Source : Alplakes, Eawag</p>
-            </div>
-            <div class="credit">
-                <p class="credit-name"><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p>
-                <p>Fond de carte des tableaux de bord.</p>
-                <p class="credit-mention">© les contributeurs d'OpenStreetMap</p>
-            </div>
+        <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <article class="gx-card flex flex-col gap-2 p-5">
+                <h3 class="flex items-center gap-2.5 text-base font-bold"><span class="gx-source-dot gx-src-climacity"></span><a href="https://www.climacity.org/" class="text-base-content hover:text-primary-text">Climacity</a></h3>
+                <p class="text-sm leading-relaxed text-muted">Haute école du paysage, d'ingénierie et d'architecture de Genève (HEPIA). Station météorologique de la Prairie de l'HEPIA.</p>
+                <p class="mt-auto pt-1 text-sm font-semibold">Source : Climacity, HEPIA</p>
+            </article>
+            <article class="gx-card flex flex-col gap-2 p-5">
+                <h3 class="flex items-center gap-2.5 text-base font-bold"><span class="gx-source-dot gx-src-sabra"></span><a href="https://www.ge.ch/connaitre-qualite-air-geneve/donnees-qualite-air-recherches-personnalisees" class="text-base-content hover:text-primary-text">SABRA</a></h3>
+                <p class="text-sm leading-relaxed text-muted">Service de l'air, du bruit et des rayonnements non ionisants, État de Genève. Qualité de l'air du réseau d'observation genevois (<a href="https://www.ropag-data.ch/">ROPAG</a>).</p>
+                <p class="mt-auto pt-1 text-sm font-semibold">Source : SABRA, État de Genève</p>
+            </article>
+            <article class="gx-card flex flex-col gap-2 p-5">
+                <h3 class="flex items-center gap-2.5 text-base font-bold"><span class="gx-source-dot gx-src-vhg"></span><a href="https://vhg.ch/" class="text-base-content hover:text-primary-text">Veille hydrologique (VHG)</a></h3>
+                <p class="text-sm leading-relaxed text-muted">Office cantonal de l'eau (OCEau), État de Genève ; plateforme Tetraedre. Débits, niveaux, températures de l'eau et pluviométrie des cours d'eau genevois. Les 7 derniers jours sont des valeurs brutes non validées, remplacées par les valeurs validées dès leur publication.</p>
+                <p class="mt-auto pt-1 text-sm font-semibold">Source : OCEau, État de Genève (vhg.ch)</p>
+            </article>
+            <article class="gx-card flex flex-col gap-2 p-5">
+                <h3 class="flex items-center gap-2.5 text-base font-bold"><span class="gx-source-dot gx-src-meteosuisse"></span><a href="https://opendatadocs.meteoswiss.ch/" class="text-base-content hover:text-primary-text">MétéoSuisse</a></h3>
+                <p class="text-sm leading-relaxed text-muted">Office fédéral de météorologie et de climatologie. Station de Genève-Cointrin, précipitations et neige de Genève-Aïre et Jussy, pollen de Genève, série climatique homogène de Genève et phénologie de Cartigny et Versoix. Licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>.</p>
+                <p class="mt-auto pt-1 text-sm font-semibold">Source : MétéoSuisse</p>
+            </article>
+            <article class="gx-card flex flex-col gap-2 p-5">
+                <h3 class="flex items-center gap-2.5 text-base font-bold"><span class="gx-source-dot gx-src-agrometeo"></span><a href="https://www.agrometeo.ch/" class="text-base-content hover:text-primary-text">Agrometeo</a></h3>
+                <p class="text-sm leading-relaxed text-muted">Agroscope, centre de compétences de la Confédération pour la recherche agricole. Onze stations agrométéorologiques du canton. Utilisation libre avec mention de la source ; une utilisation commerciale demande l'autorisation d'Agroscope.</p>
+                <p class="mt-auto pt-1 text-sm font-semibold">Source : Agrometeo, Agroscope</p>
+            </article>
+            <article class="gx-card flex flex-col gap-2 p-5">
+                <h3 class="flex items-center gap-2.5 text-base font-bold"><span class="gx-source-dot gx-src-ofev"></span><a href="https://www.hydrodaten.admin.ch/" class="text-base-content hover:text-primary-text">OFEV</a></h3>
+                <p class="text-sm leading-relaxed text-muted">Office fédéral de l'environnement, division Hydrologie. Débit, niveau et température de l'eau du Léman, du Rhône, de l'Arve et de l'Allondon, via <a href="https://lindas.admin.ch/">LINDAS</a> et hydrodaten.admin.ch. Données provisoires, non validées.</p>
+                <p class="mt-auto pt-1 text-sm font-semibold">Source : OFEV</p>
+            </article>
+            <article class="gx-card flex flex-col gap-2 p-5">
+                <h3 class="flex items-center gap-2.5 text-base font-bold"><span class="gx-source-dot gx-src-alplakes"></span><a href="https://www.alplakes.eawag.ch/" class="text-base-content hover:text-primary-text">Alplakes</a></h3>
+                <p class="text-sm leading-relaxed text-muted">Institut fédéral suisse des sciences et technologies de l'eau (Eawag). Température de l'eau du Léman calculée par le modèle hydrodynamique Delft3D (ce ne sont pas des mesures). Licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>.</p>
+                <p class="mt-auto pt-1 text-sm font-semibold">Source : Alplakes, Eawag</p>
+            </article>
+            <article class="gx-card flex flex-col gap-2 p-5">
+                <h3 class="flex items-center gap-2.5 text-base font-bold"><span class="gx-source-dot bg-base-300"></span><a href="https://www.openstreetmap.org/copyright" class="text-base-content hover:text-primary-text">OpenStreetMap</a></h3>
+                <p class="text-sm leading-relaxed text-muted">Fond de carte des tableaux de bord.</p>
+                <p class="mt-auto pt-1 text-sm font-semibold">© les contributeurs d'OpenStreetMap</p>
+            </article>
         </div>
-        <br>
+    </section>
 
-        <p class="h4">Membres</p>
-        <br>
-
-        René Schneider, Professeur Ordinaire et Responsable de la filière Information Science – Haute école de gestion, Genève<br>
-        <br>
-        Amir Alwash, Assistant HES<br>
-        David Nogueiras Blanco, Assistant HES<br>
-        Marielle Guirlet, Assistante HES<br>
-        Javier Lloret, Collaborateur scientifique HES
-        
-        <br><br>
-    </p>
+    <section class="mt-12" aria-labelledby="membres">
+        <h2 id="membres" class="font-display text-xl font-bold text-strong">Membres</h2>
+        <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+            <li class="gx-card p-4 sm:col-span-2"><p class="font-semibold">René Schneider</p><p class="text-sm text-muted">Professeur Ordinaire et Responsable de la filière Information Science – Haute école de gestion, Genève</p></li>
+            <li class="gx-card p-4"><p class="font-semibold">Amir Alwash</p><p class="text-sm text-muted">Assistant HES</p></li>
+            <li class="gx-card p-4"><p class="font-semibold">David Nogueiras Blanco</p><p class="text-sm text-muted">Assistant HES</p></li>
+            <li class="gx-card p-4"><p class="font-semibold">Marielle Guirlet</p><p class="text-sm text-muted">Assistante HES</p></li>
+            <li class="gx-card p-4"><p class="font-semibold">Javier Lloret</p><p class="text-sm text-muted">Collaborateur scientifique HES</p></li>
+        </ul>
+    </section>
 </div>
-
 {% endblock %}

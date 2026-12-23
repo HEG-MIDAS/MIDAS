@@ -1,212 +1,91 @@
 {% extends 'layouts/base.html' %}
-{% load assets %}
-{% load static %}
-{% block extracss %}
-<link rel="stylesheet" href="{% asset 'css/hackathon.css' %}">
-{% endblock %}
-
-{% block body_alert %}{% endblock %}
+{% load icons %}
+{% block title %}Hackathon Smart City Xperience — GExplore{% endblock %}
 
 {% block body_content %}
+<img class="max-h-[420px] w-full object-cover" src="/static/img/hackathon.jpeg" alt="">
 
-<img class="w-100 img-fluid" src="/static/img/hackathon.jpeg">
+<div class="gx-page">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <h1 class="gx-title">Hackathon Smart City Xperience</h1>
+        <div class="flex flex-wrap gap-2">
+            <a href="/static/ics/hackathon.ics" class="btn" download>{% icon 'calendar' 17 %} Ajouter l'évènement</a>
+            <a href="https://docs.google.com/forms/d/e/1FAIpQLSesHK6nYo8wmWmkEW_z0MBWw-5klQ7TN23L6sROSNTTj-1ZDw/viewform" class="btn btn-primary">S'inscrire</a>
+        </div>
+    </div>
+    <p class="mt-6 max-w-3xl leading-relaxed">
+        Le Hackathon Smart City Xperience s'inscrit dans le cadre du projet <a href="https://www.hes-so.ch/la-hes-so/developpement-durable/projets/detail-projet/midas-un-projet-de-recherche-sur-le-climat-urbain-a-geneve">MIDAS (MIcroclimate DAta Stories)</a> porté par la HEG et l'HEPIA. Dans le cadre des deux challenges dédiés au projet MIDAS les participants auront 24 heures pour développer un prototype fonctionnel. A la fin du temps imparti, un jury d’experts composés de membres du projet, de professionnels partenaires, et d’enseignants de la HES-SO, sélectionneront les projets qui seront récompensés.
+    </p>
 
-<div class="d-flex w-100 flex-column align-items-center mt-5">
-    <div class="row w-100">
-        <div class="col-1"></div>
-        <div class="col-10">
-        <div class="row">
-        <div class="col-sm-8">
-            <p class="h1">Hackathon Smart City Xperience</p>
+    <section class="mt-10" aria-labelledby="projets">
+        <h2 id="projets" class="font-display text-xl font-bold text-strong">Projets</h2>
+        <div class="mt-4 grid gap-4 md:grid-cols-2">
+            <article class="gx-card flex flex-col overflow-hidden">
+                <img src="/static/img/api_image.jpg" alt="" class="aspect-[16/9] w-full object-cover">
+                <div class="flex flex-1 flex-col gap-2 p-5">
+                    <h3 class="text-lg font-bold">AP(PL)I climat citoyens</h3>
+                    <p class="text-muted">Développer une application interactive utilisant les données climatiques du Grand Genève à destination de ses citoyens.</p>
+                    <p class="text-xs text-muted">Illustration : <a href="https://www.freepik.com/vectors/api-integration">Api integration vector created by freepik - www.freepik.com</a></p>
+                    <button type="button" class="btn btn-ghost btn-sm mt-auto self-start" data-gx-dialog="challengeModal" data-midas-challenge="0">{% icon 'plus' 16 %} Voir le challenge</button>
+                </div>
+            </article>
+            <article class="gx-card flex flex-col overflow-hidden">
+                <img src="/static/img/imager_image.jpg" alt="" class="aspect-[16/9] w-full object-cover">
+                <div class="flex flex-1 flex-col gap-2 p-5">
+                    <h3 class="text-lg font-bold">Imager les données climatiques</h3>
+                    <p class="text-muted">Développer un vocabulaire visuel pour les données climatiques afin de créer un langage commun entre les professionnels et le grand public.</p>
+                    <p class="text-xs text-muted">Illustration : <a href="https://www.freepik.com/vectors/green-earth">Green earth vector created by rawpixel.com - www.freepik.com</a></p>
+                    <button type="button" class="btn btn-ghost btn-sm mt-auto self-start" data-gx-dialog="challengeModal" data-midas-challenge="1">{% icon 'plus' 16 %} Voir le challenge</button>
+                </div>
+            </article>
         </div>
-        <div class="col-sm-4">
-            <a href="/static/ics/hackathon.ics" type="button" class="btn btn-success fg-white btn-lg mt-1" download>Ajouter l'évènement</a>
-            <a href="https://docs.google.com/forms/d/e/1FAIpQLSesHK6nYo8wmWmkEW_z0MBWw-5klQ7TN23L6sROSNTTj-1ZDw/viewform" type="button" class="btn btn-primary btn-lg mt-1">S'inscrire</a>
-        </div>
-        </div>
-        <div class="col-1"></div>
-    </div>
-    <div class="row w-100 mt-4">
-        <div class="col-1"></div>
-        <div class="col-10">
-            <p style="">
-                Le Hackathon Smart City Xperience s'inscrit dans le cadre du projet
-                <a href="https://www.hes-so.ch/la-hes-so/developpement-durable/projets/detail-projet/midas-un-projet-de-recherche-sur-le-climat-urbain-a-geneve">MIDAS (MIcroclimate DAta Stories)</a>
-                porté par la HEG et l'HEPIA. Dans le cadre des deux challenges dédiés au projet MIDAS les participants auront
-                24 heures pour développer un prototype fonctionnel. A la fin du temps imparti,
-                un jury d’experts composés de membres du projet, de professionnels partenaires,
-                et d’enseignants de la HES-SO, sélectionneront les projets qui seront récompensés.
-            </p>
-        </div>
-        <div class="col-1"></div>
-    </div>
-    <div class="row w-100">
-        <div class="col-1"></div>
-        <div class="col-10"><p class="h2">Projets</p></div>
-        <div class="col-1"></div>
-    </div>
-    <div class="row w-100">
-        <div class="col-1"></div>
-        <div class="col-10">
-            <div class="row row-cols-1 row-cols-md-2 g-4">
-            <div class="col">
-                <div class="card h-100" data-bs-toggle="modal" data-midas-challenge="0" data-bs-target="#challengeModal">
+    </section>
 
-                    <img src="/static/img/api_image.jpg" class="card-img-top" alt="...">
-                    <div class="card-img-overlay">
-                        <p><a href='https://www.freepik.com/vectors/api-integration'>Api integration vector created by freepik - www.freepik.com</a></p>
-                    </div>
-
-                    <div class="card-body">
-                        <h5 class="card-title">AP(PL)I climat citoyens</h5>
-                        <p class="card-text">
-                            Développer une application interactive utilisant les données climatiques du Grand Genève à destination de ses citoyens.
-                        </p>
-                    </div>
-                    <div class="card-footer">
-                        <p class="card-text text-center"><small class="text-muted"><i class="fa-solid fa-plus"></i> Voir plus</small></p>
-                    </div>
-                </div>
-                </div>
-            <div class="col">
-                <div class="card h-100" data-bs-toggle="modal" data-midas-challenge="1" data-bs-target="#challengeModal">
-                    <img src="/static/img/imager_image.jpg" class="card-img-top" alt="...">
-                    <div class="card-img-overlay">
-                        <p><a href='https://www.freepik.com/vectors/green-earth'>Green earth vector created by rawpixel.com - www.freepik.com</a></p>
-                    </div>
-                    <div class="card-body">
-                        <h5 class="card-title">Imager les données climatiques</h5>
-                        <p class="card-text">
-                            Développer un vocabulaire visuel pour les données climatiques afin de créer un langage
-                            commun entre les professionnels et le grand public.
-                        </p>
-
-                    </div>
-                    <div class="card-footer">
-                        <p class="card-text text-center"><small class="text-muted"><i class="fa-solid fa-plus"></i> Voir plus</small></p>
-                    </div>
-                </div>
-            </div>
+    <section class="mt-10" aria-labelledby="faq">
+        <h2 id="faq" class="font-display text-xl font-bold text-strong">FAQ</h2>
+        <div class="gx-card mt-4 divide-y divide-line px-5">
+            <details class="group py-1" name="faq">
+                <summary class="flex cursor-pointer list-none items-center gap-3 py-3 font-semibold">Qui peut participer ?<span class="ml-auto text-muted transition-transform group-open:rotate-180">{% icon 'chevron-down' 18 %}</span></summary>
+                <p class="pb-4 leading-relaxed"><strong>Tout le monde</strong> peut participer ! Étudiants, professeurs, professionnels ou particuliers sont les bienvenus !</p>
+            </details>
+            <details class="group py-1" name="faq">
+                <summary class="flex cursor-pointer list-none items-center gap-3 py-3 font-semibold">Pour quoi ?<span class="ml-auto text-muted transition-transform group-open:rotate-180">{% icon 'chevron-down' 18 %}</span></summary>
+                <p class="pb-4 leading-relaxed">L'objectif est d'<strong>utiliser les données microclimatiques du Grand Genève</strong> dans le but de les <strong>rendre accessibles à tous</strong> au travers d’<strong>applications interactives</strong> ou encore de développer un nouveau <strong>langage commun</strong> entre différents corps de métiers et le grand public.</p>
+            </details>
+            <details class="group py-1" name="faq">
+                <summary class="flex cursor-pointer list-none items-center gap-3 py-3 font-semibold">Avec quelles données ?<span class="ml-auto text-muted transition-transform group-open:rotate-180">{% icon 'chevron-down' 18 %}</span></summary>
+                <p class="pb-4 leading-relaxed">Les participants pourront accéder à toutes les <strong>données collectées par GExplore</strong> au travers de son <a href="https://gexplore.ch/api/doc/">API</a> ou grâce à des fichiers <a href="https://gexplore.ch/manage-data/">CSV</a>. Ceux-ci contiennent les données de différentes sources comme : <a href="https://www.climacity.org/">Climacity</a>, <a href="https://www.ge.ch/connaitre-qualite-air-geneve/donnees-qualite-air-recherches-personnalisees">SABRA</a>, et <a href="https://www.meteosuisse.admin.ch/home/service-et-publications/conseil-et-service/portail-de-donnees-pour-l-enseignement-et-la-recherche.html">IDAWEB</a>.</p>
+            </details>
+            <details class="group py-1" name="faq">
+                <summary class="flex cursor-pointer list-none items-center gap-3 py-3 font-semibold">Où ?<span class="ml-auto text-muted transition-transform group-open:rotate-180">{% icon 'chevron-down' 18 %}</span></summary>
+                <p class="pb-4 leading-relaxed">Le hackathon aura lieu dans les locaux de la HEG Genève au Campus Battelle. <strong>Campus Battelle, Rue de la Tambourine 17, 1227 Carouge</strong> <br><br> Le lieu de rencontre sera à l’<strong>Aula</strong> au rez-de-chaussée du bâtiment B.</p>
+            </details>
+            <details class="group py-1" name="faq">
+                <summary class="flex cursor-pointer list-none items-center gap-3 py-3 font-semibold">Quand ?<span class="ml-auto text-muted transition-transform group-open:rotate-180">{% icon 'chevron-down' 18 %}</span></summary>
+                <p class="pb-4 leading-relaxed">Le hackathon se déroulera le <strong>11 et 12 novembre 2022</strong> à partir de <strong>14h00</strong>.</p>
+            </details>
         </div>
-
-        </div>
-        <div class="col-1"></div>
-    </div>
-    <div class="row w-100 mt-3">
-        <div class="col-1"></div>
-        <div class="col-10"><p class="h2">FAQ</p></div>
-        <div class="col-1"></div>
-    </div>
-    <div class="row w-100 mb-5">
-        <div class="col-1"></div>
-        <div class="col-10">
-            <div class="accordion" id="accordionExample">
-                <div class="accordion-item">
-                    <h2 class="accordion-header" id="headingOne">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
-                            Qui peut participer ?
-                        </button>
-                    </h2>
-                    <div id="collapseOne" class="accordion-collapse collapse" aria-labelledby="headingOne" data-bs-parent="#accordionExample">
-                        <div class="accordion-body">
-                            <p>
-                                <strong>Tout le monde</strong> peut participer ! Étudiants, professeurs, professionnels ou particuliers sont les bienvenus !
-                            </p>
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item">
-                    <h2 class="accordion-header" id="headingTwo">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
-                            Pour quoi ?
-                        </button>
-                    </h2>
-                    <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo" data-bs-parent="#accordionExample">
-                        <div class="accordion-body">
-                            <p>
-                                L'objectif est d'<strong>utiliser les données microclimatiques du Grand Genève</strong>
-                                dans le but de les <strong>rendre accessibles à tous</strong> au travers d’<strong>applications interactives</strong>
-                                ou encore de développer un nouveau <strong>langage commun</strong> entre différents corps de métiers et le grand public.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item">
-                    <h2 class="accordion-header" id="headingwhichData">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseWhichData" aria-expanded="false" aria-controls="headingwhichData">
-                            Avec quelles données ?
-                        </button>
-                    </h2>
-                    <div id="collapseWhichData" class="accordion-collapse collapse" aria-labelledby="headingwhichData" data-bs-parent="#accordionExample">
-                        <div class="accordion-body">
-                            <p>
-                                Les participants pourront accéder à toutes les <strong>données collectées par GExplore</strong>
-                                au travers de son <a href="https://gexplore.ch/api/doc/">API</a> ou grâce à des fichiers
-                                <a href="https://gexplore.ch/manage-data/">CSV</a>. Ceux-ci contiennent les données de différentes sources comme :
-                                <a href="https://www.climacity.org/">Climacity</a>,
-                                <a href="https://www.ge.ch/connaitre-qualite-air-geneve/donnees-qualite-air-recherches-personnalisees">SABRA</a>,
-                                et <a href="https://www.meteosuisse.admin.ch/home/service-et-publications/conseil-et-service/portail-de-donnees-pour-l-enseignement-et-la-recherche.html">IDAWEB</a>.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item">
-                    <h2 class="accordion-header" id="headingThree">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree" aria-expanded="false" aria-controls="collapseThree">
-                            Où ?
-                        </button>
-                    </h2>
-                    <div id="collapseThree" class="accordion-collapse collapse" aria-labelledby="headingThree" data-bs-parent="#accordionExample">
-                        <div class="accordion-body">
-                            <p>
-                                Le hackathon aura lieu dans les locaux de la HEG Genève au Campus Battelle. <strong>Campus Battelle, Rue de la Tambourine 17, 1227 Carouge</strong>
-                                <br><br>
-                                Le lieu de rencontre sera à l’<strong>Aula</strong> au rez-de-chaussée du bâtiment B.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-                <div class="accordion-item">
-                    <h2 class="accordion-header" id="headingFour">
-                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFour" aria-expanded="false" aria-controls="collapseFour">
-                            Quand ?
-                        </button>
-                    </h2>
-                    <div id="collapseFour" class="accordion-collapse collapse" aria-labelledby="headingFour" data-bs-parent="#accordionExample">
-                        <div class="accordion-body">
-                            <p>
-                                Le hackathon se déroulera le <strong>11 et 12 novembre 2022</strong> à partir de <strong>14h00</strong>.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-1"></div>
-    </div>
+    </section>
 </div>
 
-<div class="modal fade" id="challengeModal" tabindex="-1" aria-labelledby="challengeModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-xl">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="challengeModalLabel">Challenge 1</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <img src="" class="modal-img img-fluid" alt="...">
-                <p class="h5">Résumé du challenge</p>
-                <p id="modal-midas-summary"></p>
-                <p class="h5">Description du challenge</p>
-                <p id="modal-midas-description"></p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
-                <a href="https://docs.google.com/forms/d/e/1FAIpQLSesHK6nYo8wmWmkEW_z0MBWw-5klQ7TN23L6sROSNTTj-1ZDw/viewform" type="button" class="btn btn-primary">S'inscrire</a>
-            </div>
+<dialog id="challengeModal" class="modal" aria-labelledby="challengeModalLabel">
+    <div class="modal-box max-w-4xl">
+        <div class="flex items-start gap-3">
+            <h2 id="challengeModalLabel" class="flex-1 text-xl font-bold">Challenge</h2>
+            <form method="dialog"><button class="btn btn-ghost btn-sm btn-square" aria-label="Fermer">{% icon 'x' %}</button></form>
+        </div>
+        <img src="" class="modal-img mt-4 max-h-72 w-full rounded-box object-cover" alt="">
+        <h3 class="mt-5 font-semibold">Résumé du challenge</h3>
+        <p id="modal-midas-summary" class="mt-1 text-muted"></p>
+        <h3 class="mt-5 font-semibold">Description du challenge</h3>
+        <p id="modal-midas-description" class="mt-1 leading-relaxed"></p>
+        <div class="modal-action">
+            <form method="dialog"><button class="btn btn-ghost">Fermer</button></form>
+            <a href="https://docs.google.com/forms/d/e/1FAIpQLSesHK6nYo8wmWmkEW_z0MBWw-5klQ7TN23L6sROSNTTj-1ZDw/viewform" class="btn btn-primary">S'inscrire</a>
         </div>
     </div>
-</div>
+    <form method="dialog" class="modal-backdrop"><button>Fermer</button></form>
+</dialog>
 <script type="text/javascript">
     const arr = [
     [
@@ -238,19 +117,13 @@
     ]
 
     let challengeModal = document.getElementById('challengeModal');
-    challengeModal.addEventListener('show.bs.modal', (event) => {
-        let button = event.relatedTarget;
-        let number = parseInt(button.getAttribute('data-midas-challenge')) % 2;
-        let modalTitle = challengeModal.querySelector('.modal-title');
-        let modalImage = challengeModal.querySelector('.modal-img');
-        let modalSummary = challengeModal.querySelector('#modal-midas-summary');
-        let modalDescription = challengeModal.querySelector('#modal-midas-description');
-
-        modalTitle.innerHTML = arr[number][0];
-        modalImage.src = arr[number][3];
-        modalSummary.innerHTML = arr[number][1];
-        modalDescription.innerHTML = arr[number][2];
+    challengeModal.addEventListener('gx-open', (event) => {
+        let number = parseInt(event.detail.getAttribute('data-midas-challenge')) % 2;
+        challengeModal.querySelector('#challengeModalLabel').textContent = arr[number][0];
+        challengeModal.querySelector('.modal-img').src = arr[number][3];
+        challengeModal.querySelector('#modal-midas-summary').textContent = arr[number][1];
+        // textes fixes de la page (balises <br>)
+        challengeModal.querySelector('#modal-midas-description').innerHTML = arr[number][2];
     })
-
 </script>
 {% endblock %}

@@ -1,168 +1,133 @@
 {% extends 'layouts/base.html' %}
-{% load dict %}
-{% load folder %}
+{% load dict folder icons %}
+{% block title %}Gestion des données — GExplore{% endblock %}
 {% block body_content %}
-<div class="midas-container container-fluid">
-    <div class="row w-100 mt-5">
-        <div class="col-1"></div>
-        <div class="col-10"><p class="h1">Gestion de Données</p></div>
-        <div class="col-1"></div>
-    </div>
+<div class="gx-page max-w-4xl">
+    <h1 class="gx-title">Gestion des données</h1>
+    <p class="gx-lead">Fichiers récoltés auprès des sources : données originelles et données transformées (une valeur par heure, en UTC).</p>
 
-    <div class="d-flex w-100 flex-column align-items-center">
+    <div class="mt-8 flex flex-col gap-4">
         {% if user.is_superuser %}
-        <div class="card mb-3 w-50">
-            <div class="card-header row g-0 align-items-center justify-content-between">
-                <div class="col-sm-6"><strong>Ajout de données</strong></div>
-                <div class="col-sm-6 text-end">
-                    <i class="fa-solid fa-circle-chevron-down" data-bs-toggle="collapse" data-bs-target="#collapseAddDatas" aria-expanded="false" aria-controls="collapseAddDatas"></i>
-                </div>
-            </div>
-            {% if form.help_text %}
-                <div class="alert alert-warning" role="alert">
-                    {{form.help_text|safe }}
-                </div>
-            {% endif %}
-
-            {% if form.errors %}
-                {% for k,v in form.errors.items %}
-                <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                    {{ v }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <details class="gx-card group" {% if form.errors %}open{% endif %}>
+            <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-4">
+                <span class="text-muted">{% icon 'database' 18 %}</span>
+                <span class="flex-1 font-semibold">Ajout de données</span>
+                {% icon 'chevron-down' 18 'text-muted transition-transform group-open:rotate-180' %}
+            </summary>
+            <div class="flex flex-col gap-4 border-t border-line p-5">
+                {% if form.help_text %}
+                <div class="alert alert-warning alert-soft" role="alert">{{ form.help_text|safe }}</div>
+                {% endif %}
+                {% for k, v in form.errors.items %}
+                <div class="alert alert-error alert-soft" role="alert" data-gx-dismissible>
+                    {% icon 'alert' %}<span class="flex-1">{{ v }}</span>
+                    <button type="button" class="btn btn-ghost btn-sm btn-square" data-gx-dismiss aria-label="Fermer">{% icon 'x' 16 %}</button>
                 </div>
                 {% endfor %}
-            {% endif %}
-            <div class="collapse p-3 row g-0 justify-content-center" id="collapseAddDatas">
-                <div class="col-sm-10">
-                    <form id="harvestDataForm" action="/harvest-data/" method="post">
-                        <input type="hidden" name="updateOperation" value="files">
-                        {% csrf_token %}
-                        <div class="row align-items-end justify-content-center needs-validation my-2">
-                            {% if sources_input|length > 0 %}
+                <form id="harvestDataForm" action="/harvest-data/" method="post" class="flex flex-col gap-4">
+                    <input type="hidden" name="updateOperation" value="files">
+                    {% csrf_token %}
+                    <fieldset>
+                        <legend class="gx-label mb-2">Sources</legend>
+                        <div class="flex flex-wrap gap-x-5 gap-y-2">
                             {% for source in sources_input %}
-                                <div class="form-check col-md-3">
-                                    <input class="form-check-input" name="source_list" id="{{ source.slug }}Input" type="checkbox" value="{{ source.slug }}">
-                                    <label class="form-check-label" for="{{ source.slug }}Input">{{ source.name }}</label>
-                                </div>
-                            {% endfor%}
-                            {% else %}
-                            Aucune source disponible, utiliser le bouton de mise à jour pour remplir les données basiques.
-                            {% endif %}
+                            <label class="gx-check" for="{{ source.slug }}Input">
+                                <input class="checkbox checkbox-sm checkbox-primary" name="source_list" id="{{ source.slug }}Input" type="checkbox" value="{{ source.slug }}">
+                                <span class="gx-source-dot gx-src-{{ source.slug }}"></span><span>{{ source.name }}</span>
+                            </label>
+                            {% empty %}
+                            <p class="text-sm text-muted">Aucune source disponible : utilisez « MàJ BDD » pour remplir les données de base.</p>
+                            {% endfor %}
                         </div>
-                        <div class="row align-items-end needs-validation my-2">
-                            <div class="col-md-6">
-                                <label for="{{ form.starting_date.id_for_label }}">{{ form.starting_date.label }} :</label>
-                                {{ form.starting_date }}
-                            </div>
-                            <div class="col-md-6">
-                                <label for="{{ form.ending_date.id_for_label }}">{{ form.ending_date.label }} :</label>
-                                {{ form.ending_date }}
-                            </div>
-                        </div>
-                        <div class="row align-items-end justify-content-end needs-validation my-2">
-                            <div class="col-md-12 text-end">
-                                <button type="button" data-midas-action="db" class="midasDataButton btn btn-warning" title="Mise à jour de la base de données">
-                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true" hidden></span>
-                                    MàJ BDD
-                                </button>
-                                <button type="button" data-midas-action="dbInfos" class="midasDataButton btn btn-danger" title="Mise à jour des informations des données dans la base de données">
-                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true" hidden></span>
-                                    MàJ informations données
-                                </button>
-                                <button type="submit" data-midas-action="files" class="midasDataButton btn btn-primary">
-                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true" hidden></span>
-                                    Envoyer
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
+                    </fieldset>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="flex flex-col gap-1.5 text-sm font-medium" for="{{ form.starting_date.id_for_label }}">{{ form.starting_date.label }}
+                            {{ form.starting_date }}
+                        </label>
+                        <label class="flex flex-col gap-1.5 text-sm font-medium" for="{{ form.ending_date.id_for_label }}">{{ form.ending_date.label }}
+                            {{ form.ending_date }}
+                        </label>
+                    </div>
+                    <div class="flex flex-wrap justify-end gap-2">
+                        <button type="button" data-midas-action="db" class="midasDataButton btn btn-outline border-edge text-base-content" title="Mise à jour de la base de données">
+                            <span class="loading loading-spinner loading-sm" hidden></span>
+                            MàJ BDD
+                        </button>
+                        <button type="button" data-midas-action="dbInfos" class="midasDataButton btn btn-outline border-edge text-base-content" title="Mise à jour des informations des données dans la base de données">
+                            <span class="loading loading-spinner loading-sm" hidden></span>
+                            MàJ informations données
+                        </button>
+                        <button type="submit" data-midas-action="files" class="midasDataButton btn btn-primary">
+                            <span class="loading loading-spinner loading-sm" hidden></span>
+                            Envoyer
+                        </button>
+                    </div>
+                </form>
             </div>
-        </div>
+        </details>
         {% endif %}
-        <div class="card mb-3 w-50">
-            <div class="card-header row g-0 align-items-center justify-content-between">
-                <div class="col-sm-6"><strong>Parcourir les fichiers</strong></div>
-            </div>
 
-            <div class="card-body">
-                {% for value in file %}
-                <div class="row">
-                    {% if value.1 %}
-                        <div class="col-sm-6 my-1">
-                            <i class=" fas {% check_type value.0 %}"></i>
-                            <span>{{ value.0 }}</span>
-                        </div>
-                        <form class="col-sm-6 text-end" action="/manage-data/" method="post">
-                            {% csrf_token %}
-                            {% if path == '' %}
-                              <input type="hidden" id="filename" name="filename" value="{{ value.0 }}">
-                            {% else %}
-                              <input type="hidden" id="filename" name="filename" value="{{ path }}/{{ value.0 }}">
-                            {% endif %}
-                            <input type="hidden" id="origin" name="origin" value="{{ origin }}">
-                            <input type="hidden" id="source" name="source" value="{{ source }}">
-                            <button class="btn btn-success">Télécharger le fichier</button>
-                        </form>
-                    {% else %}
-                        {% if value.0 == 'transformed' %}
-                            <a class="col my-1" href="{{ path_redirect }}{{ value.0|urlencode }}"><i class="fas fa-folder"></i> <span>Données transformées</span></a>
-                        {% elif value.0 == 'original' %}
-                            <a class="col my-1" href="{{ path_redirect }}{{ value.0|urlencode }}"><i class="fas fa-folder"></i> <span>Données originelles</span></a>
-                        {% else %}
-                            <a class="col my-1" href="{{ path_redirect }}{{ value.0|urlencode }}"><i class="fas fa-folder"></i> <span>{{ value.0}}</span></a>
-                        {% endif %}
-                    {% endif %}
-                </div>
-                {% endfor %}
-            </div>
-            <div class="card-footer">
-                <nav aria-label="breadcrumb">
-                    <ol class="breadcrumb mb-0">
-                        {% breadcrumb path %}
-                    </ol>
+        <div class="gx-card">
+            <div class="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3.5">
+                <h2 class="font-semibold">Parcourir les fichiers</h2>
+                <nav class="breadcrumbs min-w-0 flex-1 py-0 text-sm" aria-label="Dossier">
+                    <ul>{% breadcrumb path %}</ul>
                 </nav>
             </div>
+            <ul class="divide-y divide-line">
+                {% for value in file %}
+                <li class="flex items-center gap-3 px-5 py-2.5">
+                    {% if value.1 %}
+                        {% check_type value.0 as kind %}
+                        <span class="text-muted">{% icon kind 18 %}</span>
+                        <span class="min-w-0 flex-1 truncate">{{ value.0 }}</span>
+                        <form action="/manage-data/" method="post">
+                            {% csrf_token %}
+                            {% if path == '' %}
+                            <input type="hidden" name="filename" value="{{ value.0 }}">
+                            {% else %}
+                            <input type="hidden" name="filename" value="{{ path }}/{{ value.0 }}">
+                            {% endif %}
+                            <input type="hidden" name="origin" value="{{ origin }}">
+                            <input type="hidden" name="source" value="{{ source }}">
+                            <button class="btn btn-ghost btn-sm" title="Télécharger {{ value.0 }}">{% icon 'download' 16 %}<span class="hidden sm:inline">Télécharger</span></button>
+                        </form>
+                    {% else %}
+                        <a class="flex min-w-0 flex-1 items-center gap-3 font-medium text-base-content hover:text-primary-text" href="{{ path_redirect }}{{ value.0|urlencode }}">
+                            <span class="text-primary-text">{% icon 'folder' 18 %}</span>
+                            <span class="truncate">{% if value.0 == 'transformed' %}Données transformées{% elif value.0 == 'original' %}Données originelles{% else %}{{ value.0 }}{% endif %}</span>
+                            <span class="ml-auto text-muted">{% icon 'chevron-right' 16 %}</span>
+                        </a>
+                    {% endif %}
+                </li>
+                {% empty %}
+                <li class="px-5 py-8 text-center text-muted">Dossier vide.</li>
+                {% endfor %}
+            </ul>
         </div>
     </div>
 </div>
 
-
-
 <script>
-    document.querySelectorAll('i[data-bs-toggle="collapse"]').forEach(el=>{
-        el.addEventListener('click',()=>{
-            if(el.className=='fa-solid fa-circle-chevron-up collapsed')el.className='fa-solid fa-circle-chevron-down'
-            else el.className='fa-solid fa-circle-chevron-up'
-        })
-    })
     const harvestDataForm = document.querySelector('#harvestDataForm')
-    const formButtons = harvestDataForm.querySelectorAll('.midasDataButton')
-    formButtons.forEach((b)=>{
-        b.addEventListener('click',_=>{
-            let hiddenInput = harvestDataForm.querySelector('input[name="updateOperation"]')
-            hiddenInput.value = b.dataset.midasAction
-            if(b.dataset.midasAction == "files"){
-                if (!harvestDataForm.checkValidity()) {
-                  event.preventDefault()
-                  event.stopPropagation()
-              }else{
-                  b.firstElementChild.hidden = false
-                  formButtons.forEach(e=>e.disabled=true)
-                  harvestDataForm.submit()
-              }
-            }else{
+    if (harvestDataForm) {
+        const formButtons = harvestDataForm.querySelectorAll('.midasDataButton')
+        formButtons.forEach((b) => {
+            b.addEventListener('click', event => {
+                harvestDataForm.querySelector('input[name="updateOperation"]').value = b.dataset.midasAction
+                // l'envoi de fichiers demande les dates ; les mises à jour de la base n'en ont pas besoin
+                if (b.dataset.midasAction == "files" && !harvestDataForm.checkValidity()) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    harvestDataForm.reportValidity()
+                    return
+                }
+                event.preventDefault()
                 b.firstElementChild.hidden = false
-                formButtons.forEach(e=>e.disabled=true)
+                formButtons.forEach(e => e.disabled = true)
                 harvestDataForm.submit()
-            }
+            })
         })
-    })
-    // harvestDataForm.addEventListener('submit', _ =>{
-    //     const button = harvestDataForm.querySelector('button[type="submit"]')
-    //     button.firstElementChild.hidden = false;
-    //     button.disabled = true
-    // })
+    }
 </script>
-
 {% endblock %}

@@ -2,6 +2,21 @@
 # MeteoSuisse, Agrometeo, OFEV, Alplakes)
 # Le meme image sert deux services : l'application web (CMD par defaut) et la recolte planifiee
 # (« collector » : supercronic /app/docker/crontab, voir docker-compose.prod.yml).
+
+# Étape « css » : feuille de style du site (Tailwind CSS 4 + DaisyUI 5) construite depuis frontend/,
+# d'après les classes des gabarits, des balises de gabarit et du JS du tableau de bord
+FROM node:22-bookworm-slim AS css
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+COPY MIDAS/MIDAS_app/templates /src/MIDAS/MIDAS_app/templates
+COPY MIDAS/MIDAS_api/templates /src/MIDAS/MIDAS_api/templates
+COPY MIDAS/MIDAS_app/templatetags /src/MIDAS/MIDAS_app/templatetags
+COPY MIDAS/MIDAS_app/forms.py /src/MIDAS/MIDAS_app/forms.py
+COPY MIDAS/MIDAS_app/static/js /src/MIDAS/MIDAS_app/static/js
+RUN npm run build
+
 FROM python:3.13-slim-bookworm
 
 ARG GECKODRIVER_VERSION=0.37.1
@@ -64,6 +79,7 @@ COPY Alplakes /app/Alplakes
 COPY logs /app/logs
 ## Django App
 COPY MIDAS /app/MIDAS
+COPY --from=css /src/MIDAS/MIDAS_app/static/css/gexplore.css /app/MIDAS/MIDAS_app/static/css/gexplore.css
 COPY static /app/static
 COPY media /app/media
 ## DB Update Default value

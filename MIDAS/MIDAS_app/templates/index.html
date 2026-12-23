@@ -1,215 +1,276 @@
 {% extends 'layouts/base.html' %}
-{% load assets %}
 {% load static %}
 {% load compress %}
+{% load icons %}
+{% block title %}GExplore — données climatiques du Grand Genève{% endblock %}
 {% block extracss %}
-    <link rel="stylesheet" href="{% asset 'css/dashboard.css' %}">
     <link rel="stylesheet" href="/static/lib/leaflet/leaflet.css">
 {% endblock %}
 
 {% block extrajs %}
-    <script src="/static/lib/echarts/echarts.js" charset="utf-8"></script>
-     <script src="/static/lib/leaflet/leaflet.js" charset="utf-8"></script>
-     <script src="//ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js"></script>
+    <script src="/static/lib/echarts/echarts.min.js" charset="utf-8"></script>
+    <script src="/static/lib/leaflet/leaflet.js" charset="utf-8"></script>
 {% endblock %}
+
+{% block body_footer %}{% endblock %}
 
 {% block body_content %}
 
 {% csrf_token %}
 
-<div class="midas-container container-fluid" id="midas-container-advanced">
-    <p class="h1 title">Dashboard</p>
-    <div class="accordion" id="accordionDashboard0" hidden>
-        <h4 id="title0">Données : filtre 0</h4>
-        <div class="accordion-item">
-            <h2 class="accordion-header" id="headingSources0">
-                <button id="buttonSources0" class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSources0" aria-expanded="true" aria-controls="collapseSources">
-                    Sources
-                </button>
-            </h2>
-            <div id="collapseSources0" class="accordion-collapse collapse show" aria-labelledby="headingSources">
-                <div class="accordion-body sources">
-                    {% for source in sources %}
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input" type="checkbox" value="{{ source.slug }}" id="flexCheck{{ source.slug }}0" onclick="select_source(this, 0)">
-                            <label class="form-check-label" for="flexCheck{{ source.slug }}0">
-                                {{ source.name }}
+{# ------------------------------------------------------------------ Carte #}
+<section id="midas-container-map" class="relative h-[calc(100dvh-3.5rem)] overflow-hidden lg:h-[calc(100dvh-4rem)]" aria-label="Carte des stations">
+    <div id="map" class="absolute inset-0 z-0"></div>
+
+    {# Recherche et filtre par paramètre #}
+    <div class="pointer-events-none absolute inset-x-3 top-3 z-[700] flex flex-col gap-2 md:right-auto md:left-4 md:top-4 md:w-[372px]">
+        <div id="search-bar" class="pointer-events-auto relative flex gap-2">
+            <label class="gx-float flex h-[46px] min-w-0 flex-1 cursor-text items-center gap-2.5 px-3.5 text-muted">
+                {% icon 'search' %}
+                <span class="sr-only">Rechercher une station ou un paramètre</span>
+                <input type="search" id="searchBar" autocomplete="off" placeholder="Rechercher une station, un paramètre…"
+                       class="min-w-0 flex-1 border-0 bg-transparent text-base text-base-content outline-none md:text-sm"
+                       role="combobox" aria-expanded="false" aria-controls="cardResultsList" aria-autocomplete="list">
+            </label>
+            <details class="dropdown dropdown-end gx-close-outside" id="parameterFilter">
+                <summary class="gx-float relative flex size-[46px] cursor-pointer list-none items-center justify-center text-nav hover:text-base-content" aria-label="Filtrer par paramètre" title="Filtrer par paramètre">
+                    {% icon 'sliders' %}
+                    <span id="filterCount" class="badge badge-primary badge-xs absolute -top-1.5 -right-1.5 h-5 min-w-5 px-1" hidden></span>
+                </summary>
+                <div class="dropdown-content z-[1200] mt-2 flex max-h-[60vh] w-[min(18rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-box border border-edge bg-base-100 p-3 shadow-panel">
+                    <p class="gx-label px-2">Stations qui mesurent</p>
+                    <div id="parameterFilterList" class="-mx-1 flex min-h-0 flex-col overflow-y-auto"></div>
+                    <button type="button" id="parameterFilterClear" class="btn btn-ghost btn-sm">Toutes les stations</button>
+                </div>
+            </details>
+            <ul id="cardResultsList" role="listbox" aria-label="Résultats de la recherche"
+                class="gx-panel absolute top-[52px] right-0 left-0 z-[1200] max-h-[50vh] overflow-y-auto p-1.5" hidden></ul>
+        </div>
+
+        {# Téléphone : sources en puces sous la recherche #}
+        <div id="legend-mobile" class="pointer-events-auto -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 md:hidden" role="group" aria-label="Sources (masquer ou afficher leurs stations)"></div>
+    </div>
+
+    {# Ma sélection : panneau à gauche (bureau), feuille en bas (téléphone) #}
+    <section id="selection-panel" aria-labelledby="sel-title"
+             class="gx-panel absolute inset-x-0 bottom-0 z-[650] flex max-h-[62%] flex-col rounded-t-[20px] rounded-b-none border-x-0 border-b-0 md:inset-x-auto md:top-[78px] md:bottom-auto md:left-4 md:max-h-[calc(100%-94px)] md:w-[372px] md:rounded-2xl md:border">
+        <button type="button" data-gx-recenter class="gx-float absolute -top-[58px] right-3 flex size-11 cursor-pointer items-center justify-center text-base-content md:hidden" aria-label="Recentrer sur les stations" title="Recentrer sur les stations">{% icon 'locate' %}</button>
+        <button type="button" id="sheet-handle" class="mx-auto flex h-5 w-16 flex-none cursor-pointer items-center justify-center md:hidden" aria-label="Replier ou déplier la sélection" aria-expanded="true" aria-controls="selection-scroll">
+            <span class="block h-1 w-[38px] rounded bg-edge-strong"></span>
+        </button>
+        <div class="flex flex-none items-center gap-2 px-4 pb-3 md:gap-2.5 md:border-b md:border-line-soft md:py-3.5">
+            <h2 id="sel-title" class="text-[17px] font-bold md:text-base">Ma sélection</h2>
+            <span id="selection-count" class="rounded-full bg-soft px-2 py-0.5 text-xs font-semibold text-primary-text" hidden><span data-gx-long class="hidden md:inline"></span><span data-gx-short class="md:hidden"></span></span>
+            <div class="flex-1"></div>
+            <button type="button" id="selection-clear" class="btn btn-ghost btn-sm hidden px-2 font-medium text-muted md:inline-flex" hidden>Tout effacer</button>
+            <div role="group" aria-label="Mode d'affichage" class="gx-seg md:hidden">
+                <button type="button" data-gx-view="map" aria-pressed="true">Carte</button>
+                <button type="button" data-gx-view="advanced" aria-pressed="false">Avancé</button>
+            </div>
+        </div>
+
+        <div id="selection-scroll" class="flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pb-3 md:pt-3.5 md:pb-4">
+            <p id="selection-empty" class="text-sm text-muted">
+                <span class="md:hidden">Touchez une station sur la carte pour l'ajouter à votre sélection.</span>
+                <span class="hidden md:inline">Cliquez sur une station de la carte pour l'ajouter à votre sélection, puis choisissez les paramètres et la période.</span>
+            </p>
+            <div id="selection-details" class="flex flex-col gap-4" hidden>
+                <div class="flex flex-col gap-1.5">
+                    <h3 class="gx-label mb-0.5 hidden md:block">Stations</h3>
+                    <div id="burger-map-stations" class="-mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-col md:overflow-visible md:px-0"></div>
+                </div>
+                <div class="flex flex-col gap-2">
+                    <h3 class="gx-label hidden md:block">Paramètres</h3>
+                    <button type="button" id="parameters-toggle" class="flex h-11 items-center gap-2.5 rounded-xl border border-edge bg-base-100 px-3 text-left text-[13.5px] md:hidden" aria-controls="burger-map-parameters" aria-expanded="false">
+                        <span class="font-medium text-muted">Paramètres</span>
+                        <span id="parameters-summary" class="min-w-0 flex-1 truncate font-semibold"></span>
+                        {% icon 'chevron-down' 16 'text-muted' %}
+                    </button>
+                    <div id="burger-map-parameters" class="flex flex-wrap gap-1.5"></div>
+                </div>
+                <div class="flex flex-col gap-2">
+                    <h3 class="gx-label hidden md:block">Période</h3>
+                    <div id="period-seg" role="group" aria-label="Période" class="gx-seg grid grid-cols-4">
+                        <button type="button" data-period="7" aria-pressed="false"><span class="md:hidden">7 j</span><span class="hidden md:inline">7 jours</span></button>
+                        <button type="button" data-period="30" aria-pressed="true"><span class="md:hidden">30 j</span><span class="hidden md:inline">30 jours</span></button>
+                        <button type="button" data-period="365" aria-pressed="false">1 an</button>
+                        <button type="button" data-period="perso" aria-pressed="false">Perso</button>
+                    </div>
+                    <div id="card-map-temporality" class="grid grid-cols-2 gap-2">
+                        <label class="flex flex-col gap-1 text-xs font-medium text-muted">Du
+                            <input type="date" id="startingDateMap" name="starting_date_map" class="input input-sm h-[38px] w-full text-base text-base-content md:text-[13.5px]" required>
+                        </label>
+                        <label class="flex flex-col gap-1 text-xs font-medium text-muted">Au
+                            <input type="date" id="endingDateMap" name="ending_date_map" class="input input-sm h-[38px] w-full text-base text-base-content md:text-[13.5px]" required>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="selection-actions" class="flex flex-none gap-2 border-line-soft px-4 pb-4 md:rounded-b-2xl md:border-t md:bg-foot md:py-3">
+            <button type="button" id="displayButton" class="btn btn-primary h-12 flex-1 rounded-xl text-[15px] md:h-[42px] md:rounded-[10px] md:text-sm" disabled>
+                {% icon 'chart' 17 %} Visualiser
+            </button>
+            <button type="button" id="csvButton" class="btn h-12 w-12 rounded-xl border-edge-strong bg-base-100 px-0 md:h-[42px] md:w-auto md:rounded-[10px] md:px-3.5" disabled aria-label="Télécharger en CSV" title="Télécharger les valeurs horaires en CSV">
+                {% icon 'download' 17 %}<span class="hidden md:inline">CSV</span>
+            </button>
+        </div>
+    </section>
+
+    {# Bureau : mode d'affichage, zoom, recentrer #}
+    <div class="absolute top-4 right-4 z-[600] hidden items-start gap-3 md:flex">
+        <div role="group" aria-label="Mode d'affichage" class="gx-seg gx-seg-strong">
+            <button type="button" data-gx-view="map" aria-pressed="true">{% icon 'map' 16 %} Carte</button>
+            <button type="button" data-gx-view="advanced" aria-pressed="false">{% icon 'table' 16 %} Avancé</button>
+        </div>
+        <div class="flex flex-col gap-2">
+            <div class="gx-float flex flex-col overflow-hidden">
+                <button type="button" id="zoomIn" class="flex size-11 cursor-pointer items-center justify-center bg-base-100 hover:bg-base-200" aria-label="Zoomer">{% icon 'plus' %}</button>
+                <div class="h-px bg-line"></div>
+                <button type="button" id="zoomOut" class="flex size-11 cursor-pointer items-center justify-center bg-base-100 hover:bg-base-200" aria-label="Dézoomer">{% icon 'minus' %}</button>
+            </div>
+            <button type="button" data-gx-recenter class="gx-float flex size-11 cursor-pointer items-center justify-center hover:bg-base-200" aria-label="Recentrer sur les stations" title="Recentrer sur les stations">{% icon 'locate' %}</button>
+        </div>
+    </div>
+
+    {# Bureau : légende des sources #}
+    <section id="map-legend" aria-labelledby="leg-title" title="Cliquer sur une source pour masquer ou afficher ses stations"
+             class="gx-float absolute right-4 bottom-[26px] z-[600] hidden max-w-[calc(100%-420px)] flex-wrap items-center gap-0.5 py-[5px] pr-1.5 pl-3.5 md:flex">
+        <h2 id="leg-title" class="gx-label mr-1.5 font-sans">Sources</h2>
+        <div id="legend-sources" class="contents"></div>
+    </section>
+
+    {# Graphique de la sélection #}
+    <dialog id="displayModal" class="modal" aria-labelledby="displayModalLabel">
+        <div tabindex="-1" autofocus class="modal-box flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-6xl flex-col gap-3 p-4 sm:p-6">
+            <div class="flex items-start gap-3">
+                <div class="min-w-0 flex-1">
+                    <h2 id="displayModalLabel" class="text-lg font-bold">Visualisation</h2>
+                    <p id="displayModalSummary" class="text-sm text-muted"></p>
+                </div>
+                <form method="dialog"><button class="btn btn-ghost btn-sm btn-square" aria-label="Fermer">{% icon 'x' %}</button></form>
+            </div>
+            <div id="displayMap" class="flex min-h-0 flex-col gap-3">
+                <div id="EchartsParametersMap"></div>
+                <div id="error-dashboard-message-map" class="alert alert-error alert-soft" role="alert" hidden>{% icon 'alert' %}<span data-gx-message></span></div>
+                <div id="chart-note-mainMap" class="alert alert-info alert-soft text-sm" role="status" hidden>{% icon 'info' %}<span data-gx-message></span></div>
+                <div id="displayMainMap" class="relative">
+                    <div id="loaderMap" class="absolute inset-0 z-10 flex items-center justify-center" hidden><span class="loading loading-spinner loading-lg text-primary"></span></div>
+                    <div id="mainMap" class="h-[62vh] min-h-[320px] w-full"></div>
+                </div>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>Fermer</button></form>
+    </dialog>
+</section>
+
+{# ------------------------------------------------------------------ Avancé #}
+<section id="midas-container-advanced" aria-labelledby="advanced-title" hidden>
+    <div class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div class="min-w-0">
+                <h1 id="advanced-title" class="gx-title text-2xl sm:text-3xl">Tableau de bord avancé</h1>
+                <p class="mt-1.5 max-w-2xl text-muted">Choisissez les sources, les stations, les paramètres et la période. Deux filtres peuvent être comparés sur le même graphique.</p>
+            </div>
+            <div role="group" aria-label="Mode d'affichage" class="gx-seg">
+                <button type="button" data-gx-view="map" aria-pressed="false">{% icon 'map' 15 %} Carte</button>
+                <button type="button" data-gx-view="advanced" aria-pressed="true">{% icon 'table' 15 %} Avancé</button>
+            </div>
+        </div>
+
+        <div class="mt-6 grid items-start gap-4 lg:grid-cols-2">
+            {# Modèle d'un filtre : copié par addResearch() (les « 0 » des id deviennent le numéro du filtre) #}
+            <div class="gx-card p-4 sm:p-5" id="accordionDashboard0" hidden>
+                <div class="flex items-center gap-3">
+                    <h2 id="title0" class="text-lg font-bold">Filtre</h2>
+                    <div class="flex-1"></div>
+                    <button type="button" class="delete-search btn btn-ghost btn-sm btn-square text-muted" onclick="removeResearch(this, 0)" aria-label="Retirer ce filtre" title="Retirer ce filtre">{% icon 'x' %}</button>
+                </div>
+                <div class="mt-2 divide-y divide-line">
+                    <div>
+                        <h3 id="headingSources0">
+                            <button id="buttonSources0" class="gx-step" type="button" data-gx-toggle aria-expanded="true" aria-controls="collapseSources0">
+                                <span class="gx-step-num">1</span><span class="flex-1">Sources</span>{% icon 'chevron-down' 16 'gx-step-chevron' %}
+                            </button>
+                        </h3>
+                        <div id="collapseSources0" class="sources flex flex-wrap gap-x-4 gap-y-2 pb-4">
+                            {% for source in sources %}
+                            <label class="gx-check" for="flexCheck{{ source.slug }}0">
+                                <input class="checkbox checkbox-sm checkbox-primary" type="checkbox" value="{{ source.slug }}" id="flexCheck{{ source.slug }}0" onclick="select_source(this, 0)">
+                                <span class="gx-source-dot gx-src-{{ source.slug }}"></span><span>{{ source.name }}</span>
                             </label>
+                            {% endfor %}
                         </div>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-        <div class="accordion-item">
-            <h2 class="accordion-header" id="headingStations0">
-                <button id="buttonStations0" class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseStations0" aria-expanded="false" aria-controls="collapseStations" disabled>
-                    Stations
-                </button>
-            </h2>
-            <div id="collapseStations0" class="accordion-collapse collapse" aria-labelledby="headingStations">
-                <div class="accordion-body stations" id="accordionStations0">
-
-                </div>
-            </div>
-        </div>
-        <div class="accordion-item">
-            <h2 class="accordion-header" id="headingParameters0">
-                <button id="buttonParameters0" class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseParameters0" aria-expanded="false" aria-controls="collapseParameters" disabled>
-                    Paramètres
-                </button>
-            </h2>
-            <div id="collapseParameters0" class="accordion-collapse collapse" aria-labelledby="headingParameters">
-                <div class="accordion-body parameters" id="accordionParameters0">
-
-                </div>
-            </div>
-        </div>
-        <div class="accordion-item">
-            <h2 class="accordion-header" id="headingDates0">
-                <button id="buttonDates0" class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDates0" aria-expanded="false" aria-controls="collapseDates" disabled>
-                    Couverture Temporelle
-                </button>
-            </h2>
-            <div id="collapseDates0" class="accordion-collapse collapse" aria-labelledby="headingDates">
-                <div class="needs-validation">
-                    <div class="accordion-body dates" id="accordionDates0">
-                        <div class="row align-items-center justify-content-center starting-date">
-                            <div class="col-sm-3">
-                                <label for="startingDate0">Date de début  :</label>
-                            </div>
-                            <div class="col-sm-6">
-                                <input type="datetime-local" id="startingDate0" name="starting_date" class="form-control" required="">
-                            </div>
+                    </div>
+                    <div>
+                        <h3 id="headingStations0">
+                            <button id="buttonStations0" class="gx-step" type="button" data-gx-toggle aria-expanded="false" aria-controls="collapseStations0" disabled>
+                                <span class="gx-step-num">2</span><span class="flex-1">Stations</span>{% icon 'chevron-down' 16 'gx-step-chevron' %}
+                            </button>
+                        </h3>
+                        <div id="collapseStations0" hidden>
+                            <div class="stations grid max-h-64 gap-x-4 gap-y-2 overflow-y-auto pb-4 sm:grid-cols-2" id="accordionStations0"></div>
                         </div>
-                        <div class="row align-items-center justify-content-center ending-date">
-                            <div class="col-sm-3">
-                                <label for="endingDate0">Date de fin  :</label>
-                            </div>
-                            <div class="col-sm-6">
-                                <input type="datetime-local" id="endingDate0" name="ending_date" class="form-control" required="">
+                    </div>
+                    <div>
+                        <h3 id="headingParameters0">
+                            <button id="buttonParameters0" class="gx-step" type="button" data-gx-toggle aria-expanded="false" aria-controls="collapseParameters0" disabled>
+                                <span class="gx-step-num">3</span><span class="flex-1">Paramètres</span>{% icon 'chevron-down' 16 'gx-step-chevron' %}
+                            </button>
+                        </h3>
+                        <div id="collapseParameters0" hidden>
+                            <div class="parameters grid max-h-64 gap-x-4 gap-y-2 overflow-y-auto pb-4 sm:grid-cols-2" id="accordionParameters0"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 id="headingDates0">
+                            <button id="buttonDates0" class="gx-step" type="button" data-gx-toggle aria-expanded="false" aria-controls="collapseDates0" disabled>
+                                <span class="gx-step-num">4</span><span class="flex-1">Période</span>{% icon 'chevron-down' 16 'gx-step-chevron' %}
+                            </button>
+                        </h3>
+                        <div id="collapseDates0" hidden>
+                            <div class="dates grid gap-3 pb-4 sm:grid-cols-2" id="accordionDates0">
+                                <label class="flex flex-col gap-1 text-xs font-medium text-muted" for="startingDate0">Début
+                                    <input type="datetime-local" id="startingDate0" name="starting_date" class="input w-full text-base text-base-content sm:text-sm" required>
+                                </label>
+                                <label class="flex flex-col gap-1 text-xs font-medium text-muted" for="endingDate0">Fin
+                                    <input type="datetime-local" id="endingDate0" name="ending_date" class="input w-full text-base text-base-content sm:text-sm" required>
+                                </label>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-        <span class="delete-search" onclick="removeResearch(this, 0)">
-            <i class="fa-solid fa-circle-xmark"></i>
-        </span>
-    </div>
-
-    <div id="addResearchDiv"></div>
-
-    <div class="addResearch" id="addResearchButton" onclick="addResearch()">Ajouter une recherche (1/2)<i class="fa-solid fa-circle-plus"></i></div>
-
-    <div class="submit-data-dashboard">
-        <button type="submit" id="downloadButton" class="btn btn-dark" onclick="requestData(false)" disabled>
-            Télécharger
-        </button>
-        <button type="submit" id="submitButton" class="btn btn-primary" onclick="requestData()" disabled>
-            Visualiser
-        </button>
-    </div>
-
-    <div id="displayAdvanced">
-
-        <div class="" id="EchartsParameters">
+            <div id="addResearchDiv" hidden></div>
         </div>
 
-        <div id="loader" class=""></div>
-
-        <div id="error-dashboard-message" class="alert alert-danger text-center balise-infos" role="alert" hidden>
-            Une erreur est survenue lors du chargement des données
+        <div class="mt-4 grid grid-cols-2 items-center gap-2 sm:flex">
+            <button type="button" id="addResearchButton" class="btn btn-ghost col-span-2 justify-start" onclick="addResearch()">
+                {% icon 'plus' %} Ajouter un filtre <span data-gx-count class="font-normal text-muted"></span>
+            </button>
+            <div class="hidden flex-1 sm:block"></div>
+            <button type="submit" id="downloadButton" class="btn border-edge-strong bg-base-100" onclick="requestData(false)" disabled title="Télécharger les valeurs horaires en CSV">
+                {% icon 'download' 17 %} Télécharger
+            </button>
+            <button type="submit" id="submitButton" class="btn btn-primary" onclick="requestData()" disabled>
+                {% icon 'chart' 17 %} Visualiser
+            </button>
         </div>
 
-        <div class="d-flex w-100 justify-content-center" id="echarts">
-            <div id="mainAdvanced" class="d-none" width="100%" height="800px" style="width: 100%; height: 800px;"></div>
-        </div>
-    </div>
-
-</div>
-
-<div class="midas-container-map" id="midas-container-map">
-    <div id="map">
-        <div id="map-menu">
-            <div id="search-bar" class="input-group rounded">
-                <input type="search" id="searchBar" class="form-control" placeholder="Recherche" autocomplete="off" autofocus />
-                <div class="card" hidden>
-                    <ul id="cardResultsList" class="list-group list-group-flush">
-                        <li class="list-group-item">An item</li>
-                    </ul>
-                </div>
-                <button type="button" id="magnifyingButtonId" class="btn btn-light search-btn search-btn-glass" onclick="keyIputSearch()">
-                    <i id="magnifyingId" class="fa-solid fa-magnifying-glass"></i>
-                </button>
-                <span class="divider"></span>
-                <button type="button" class="btn btn-light search-btn search-btn-chart" onclick="openMapMenu()">
-                    <i class="fa-solid fa-chart-simple"></i>
-                </button>
-            </div>
-            <div id="badges-recap">
-            </div>
-            <div id="extension-chevron" class="extension-chevron">
-                <button type="button" class="btn btn-light" onclick="synchronizeButtonCollapseAndMarkers()">
-                    <i class="fas fa-chevron-circle-right"></i>
-                </button>
-            </div>
-            <div class="layer-over-search">
-                <div class="collapse collapse-horizontal" id="collapseWidthExample">
-                    <div class="card card-body">
-                        <div class="card-map-stations">
-                            <h2>Stations :</h2>
-                            <div id="burger-map-stations">Aucune station sélectionnée...</div>
-                        </div>
-                        <div class="card-map-parameters">
-                            <h2>Paramètres :</h2>
-                            <div id="burger-map-parameters">Aucun paramètre sélectionné...</div>
-                        </div>
-                        <div class="card-map-temporality" id="card-map-temporality">
-                            <h2>Temporalité :</h2>
-                            <label for="startingDateMap">Date de début :</label>
-                            <input type="datetime-local" id="startingDateMap" name="starting_date_map" class="form-control" oninput="updateDateMap(this.value, 1)" required="">
-                            <label for="endingDateMap" style="margin-top: 1em;">Date de fin :</label>
-                            <input type="datetime-local" id="endingDateMap" name="ending_date_map" class="form-control" oninput="updateDateMap(this.value, 0)" required="">
-                        </div>
-                        <div class="display-btn-data-map" id="display-btn-data-map">
-                            <button id="displayButton" type="button" class="btn btn-primary" onclick="" disabled>Visualiser</button>
-                        </div>
-                    </div>
+        <div id="displayAdvanced" class="mt-6 flex flex-col gap-3">
+            <div id="error-dashboard-message" class="alert alert-error alert-soft" role="alert" hidden>{% icon 'alert' %}<span data-gx-message></span></div>
+            <div id="chart-note-mainAdvanced" class="alert alert-info alert-soft text-sm" role="status" hidden>{% icon 'info' %}<span data-gx-message></span></div>
+            <div id="echarts" class="gx-card flex flex-col gap-3 p-3 sm:p-4" hidden>
+                <div id="EchartsParameters"></div>
+                <div class="relative">
+                    <div id="loader" class="absolute inset-0 z-10 flex items-center justify-center" hidden><span class="loading loading-spinner loading-lg text-primary"></span></div>
+                    <div id="mainAdvanced" class="h-[70vh] min-h-[420px] w-full"></div>
                 </div>
             </div>
-            <div class="modal fade" id="displayModal" tabindex="-1" aria-labelledby="displayModalLabel" aria-hidden="true">
-                <div class="modal-dialog">
-                  <div class="modal-content">
-                    <div class="modal-header">
-                      <h5 class="modal-title" id="displayModalLabel">Graphe de données</h5>
-                      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body" id="displayMap">
-
-                        <div class="" id="EchartsParametersMap">
-                        </div>
-                
-                        <div id="loaderMap" class=""></div>
-                
-                        <div id="error-dashboard-message-map" class="alert alert-danger text-center balise-infos" role="alert" hidden>
-                            Une erreur est survenue lors du chargement des données
-                        </div>
-                
-                        <div class="" id="displayMainMap" style="width: 100%; height: 70vh; margin: auto;">
-                            <div id="mainMap" style="width: 100%; height: 70vh; margin: auto;"></div>
-                        </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
         </div>
     </div>
-</div>
-
-<div id="advanced-map-selection">
-    <button type="button" class="btn btn-outline-primary" onclick="handleAdvancedOrMap(this)">Avancé</button>
-</div>
+</section>
 
 {{ sources|json_script:"sources-data" }}
 {% compress js inline %}
@@ -219,6 +280,12 @@
     <script type="text/javascript" src="{% static 'js/dashboard/getData.js' %}"></script>
     <script type="text/javascript" src="{% static 'js/dashboard/map.js' %}"></script>
     <script type="text/javascript" src="{% static 'js/dashboard/advanced.js' %}"></script>
+    <script type="text/javascript">
+        // Vue avancée demandée par l'adresse (#avance)
+        if (location.hash === '#avance') {
+            setDashboardView('advanced');
+        }
+    </script>
 {% endcompress %}
 
 {% endblock %}

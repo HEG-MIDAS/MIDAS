@@ -1,0 +1,630 @@
+/* Feuille de style de GExplore : Tailwind CSS 4 + DaisyUI 5.
+   Construite par `npm run build` (image Docker, devcontainer) vers MIDAS/MIDAS_app/static/css/gexplore.css ;
+   ce fichier généré n'est pas versionné. Seules les classes présentes dans les fichiers de @source sont produites :
+   une classe composée dans le JS doit y apparaître en entier (pas de "bg-" + couleur). */
+
+@import "tailwindcss" source(none);
+@source "../MIDAS/MIDAS_app/templates";
+@source "../MIDAS/MIDAS_api/templates";
+@source "../MIDAS/MIDAS_app/templatetags";
+@source "../MIDAS/MIDAS_app/forms.py";
+@source "../MIDAS/MIDAS_app/static/js";
+
+@plugin "daisyui" {
+  themes: false;
+  logs: false;
+}
+
+/* Thème clair (par défaut) : couleurs de la maquette validée */
+@plugin "daisyui/theme" {
+  name: "clair";
+  default: true;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f5f7f9;
+  --color-base-300: #eef2f5;
+  --color-base-content: #1b2733;
+  --color-primary: #0b6e8a;
+  --color-primary-content: #ffffff;
+  --color-secondary: #0f2733;
+  --color-secondary-content: #f2f6f8;
+  --color-accent: #e8a23a;
+  --color-accent-content: #1b2733;
+  --color-neutral: #0f2733;
+  --color-neutral-content: #f2f6f8;
+  --color-info: #2563a8;
+  --color-info-content: #ffffff;
+  --color-success: #1f8f4e;
+  --color-success-content: #ffffff;
+  --color-warning: #e8a23a;
+  --color-warning-content: #1b2733;
+  --color-error: #c23a4b;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --gx-muted: #5b6672;
+  --gx-nav: #3b4754;
+  --gx-strong: #0f2733;
+  --gx-line: #e3e8ee;
+  --gx-line-soft: #edf1f4;
+  --gx-border: #dde3ea;
+  --gx-border-strong: #d3dbe3;
+  --gx-track: #eef2f5;
+  --gx-seg-on: #ffffff;
+  --gx-footer: #fafbfc;
+  --gx-primary-soft: #0b6e8a1a;
+  --gx-primary-text: #0b6e8a;
+  --gx-link-hover: #08536a;
+  --gx-ok-bg: #eaf7ef;
+  --gx-ok-border: #c8ead4;
+  --gx-ok-text: #17663a;
+  --gx-ok-dot: #22a35a;
+  --gx-warn-bg: #fdf3e1;
+  --gx-warn-border: #f3d9a6;
+  --gx-warn-text: #8a5a0b;
+  --gx-warn-dot: #e8a23a;
+  --gx-ko-bg: #fbe9eb;
+  --gx-ko-border: #f2c4ca;
+  --gx-ko-text: #9b2433;
+  --gx-ko-dot: #d1495b;
+  --gx-logo-dial: #0f2733;
+  --gx-ring: #0f2733;
+  --gx-off: #c4ccd4;
+  --gx-s08: rgba(15, 39, 51, 0.08);
+  --gx-s12: rgba(15, 39, 51, 0.12);
+  --gx-s15: rgba(15, 39, 51, 0.15);
+  --gx-s20: rgba(15, 39, 51, 0.2);
+  --gx-pin: rgba(15, 39, 51, 0.35);
+  --gx-map-filter: none;
+}
+
+/* Thème sombre */
+@plugin "daisyui/theme" {
+  name: "sombre";
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #151f27;
+  --color-base-200: #1c2932;
+  --color-base-300: #0e171d;
+  --color-base-content: #e3eaef;
+  --color-primary: #0b6e8a;
+  --color-primary-content: #ffffff;
+  --color-secondary: #e3eaef;
+  --color-secondary-content: #0f2733;
+  --color-accent: #e8a23a;
+  --color-accent-content: #1b2733;
+  --color-neutral: #26343e;
+  --color-neutral-content: #e3eaef;
+  --color-info: #5b9bd5;
+  --color-info-content: #0e171d;
+  --color-success: #34c26f;
+  --color-success-content: #0e171d;
+  --color-warning: #e8a23a;
+  --color-warning-content: #1b2733;
+  --color-error: #e5677a;
+  --color-error-content: #0e171d;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  --gx-muted: #9aa8b3;
+  --gx-nav: #c5cfd7;
+  --gx-strong: #f2f6f8;
+  --gx-line: #223039;
+  --gx-line-soft: #1f2c35;
+  --gx-border: #2a3742;
+  --gx-border-strong: #36444f;
+  --gx-track: #0e171d;
+  --gx-seg-on: #26343e;
+  --gx-footer: #121b22;
+  --gx-primary-soft: #0b6e8a40;
+  --gx-primary-text: #85b7c5;
+  --gx-link-hover: #a9cfda;
+  --gx-ok-bg: #10301f;
+  --gx-ok-border: #1d5435;
+  --gx-ok-text: #86e0aa;
+  --gx-ok-dot: #34c26f;
+  --gx-warn-bg: #33260e;
+  --gx-warn-border: #5c4415;
+  --gx-warn-text: #f3c873;
+  --gx-warn-dot: #e8a23a;
+  --gx-ko-bg: #3a1419;
+  --gx-ko-border: #64232d;
+  --gx-ko-text: #f3a3ae;
+  --gx-ko-dot: #e5677a;
+  --gx-logo-dial: #e3eaef;
+  --gx-ring: #ffffff;
+  --gx-off: #46535e;
+  --gx-s08: rgba(0, 0, 0, 0.3);
+  --gx-s12: rgba(0, 0, 0, 0.36);
+  --gx-s15: rgba(0, 0, 0, 0.4);
+  --gx-s20: rgba(0, 0, 0, 0.45);
+  --gx-pin: rgba(0, 0, 0, 0.5);
+  /* tuiles OpenStreetMap assombries */
+  --gx-map-filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55);
+}
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../font/inter-latin-wght.woff2") format("woff2-variations");
+}
+
+@font-face {
+  font-family: "Space Grotesk Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url("../font/space-grotesk-latin-wght.woff2") format("woff2-variations");
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Space Grotesk", "Inter Variable", ui-sans-serif, sans-serif;
+  --color-muted: var(--gx-muted);
+  --color-nav: var(--gx-nav);
+  --color-strong: var(--gx-strong);
+  --color-line: var(--gx-line);
+  --color-line-soft: var(--gx-line-soft);
+  --color-edge: var(--gx-border);
+  --color-edge-strong: var(--gx-border-strong);
+  --color-track: var(--gx-track);
+  --color-seg: var(--gx-seg-on);
+  --color-foot: var(--gx-footer);
+  --color-soft: var(--gx-primary-soft);
+  --color-primary-text: var(--gx-primary-text);
+  --color-ok-bg: var(--gx-ok-bg);
+  --color-ok-border: var(--gx-ok-border);
+  --color-ok-text: var(--gx-ok-text);
+  --color-ok-dot: var(--gx-ok-dot);
+  --color-warn-bg: var(--gx-warn-bg);
+  --color-warn-border: var(--gx-warn-border);
+  --color-warn-text: var(--gx-warn-text);
+  --color-warn-dot: var(--gx-warn-dot);
+  --color-ko-bg: var(--gx-ko-bg);
+  --color-ko-border: var(--gx-ko-border);
+  --color-ko-text: var(--gx-ko-text);
+  --color-ko-dot: var(--gx-ko-dot);
+  --color-off: var(--gx-off);
+  --shadow-float: 0 4px 14px var(--gx-s08);
+  --shadow-panel: 0 12px 32px var(--gx-s12);
+  --shadow-pop: 0 14px 36px var(--gx-s20);
+  --shadow-seg: 0 1px 3px var(--gx-s15);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-base-100 font-sans text-base-content antialiased;
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  a {
+    color: var(--gx-primary-text);
+  }
+  a:hover {
+    color: var(--gx-link-hover);
+  }
+  ::selection {
+    background: var(--gx-primary-soft);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  input::placeholder {
+    color: var(--gx-muted);
+    opacity: 1;
+  }
+}
+
+@layer components {
+  /* Liens de la barre de navigation */
+  .gx-nav-link {
+    @apply inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium text-nav no-underline transition-colors;
+  }
+  .gx-nav-link:hover {
+    @apply bg-base-200 text-base-content;
+  }
+  .gx-nav-link[aria-current="page"] {
+    @apply bg-soft font-semibold text-primary-text;
+  }
+
+  /* Pastille d'état (sources en ligne, statut) */
+  .gx-pill {
+    @apply inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] leading-none font-semibold whitespace-nowrap no-underline;
+  }
+  .gx-pill-ok {
+    @apply border-ok-border bg-ok-bg text-ok-text;
+  }
+  .gx-pill-warn {
+    @apply border-warn-border bg-warn-bg text-warn-text;
+  }
+  .gx-pill-ko {
+    @apply border-ko-border bg-ko-bg text-ko-text;
+  }
+  .gx-pill:hover {
+    filter: brightness(0.98);
+  }
+  .gx-pill-ok:hover {
+    @apply text-ok-text;
+  }
+  .gx-pill-warn:hover {
+    @apply text-warn-text;
+  }
+  .gx-pill-ko:hover {
+    @apply text-ko-text;
+  }
+  .gx-dot {
+    @apply inline-block size-2 flex-none rounded-full;
+  }
+  .gx-pill-ok .gx-dot {
+    background: var(--gx-ok-dot);
+    box-shadow: 0 0 0 3px var(--gx-ok-border);
+  }
+  .gx-pill-warn .gx-dot {
+    background: var(--gx-warn-dot);
+    box-shadow: 0 0 0 3px var(--gx-warn-border);
+  }
+  .gx-pill-ko .gx-dot {
+    background: var(--gx-ko-dot);
+    box-shadow: 0 0 0 3px var(--gx-ko-border);
+  }
+
+  /* Bouton carré à icône (thème, menu, zoom) */
+  .gx-icon-btn {
+    @apply inline-flex size-10 flex-none cursor-pointer items-center justify-center rounded-[10px] border border-edge bg-base-100 text-nav transition-colors;
+  }
+  .gx-icon-btn:hover {
+    @apply bg-base-200 text-base-content;
+  }
+
+  /* Éléments flottants sur la carte */
+  .gx-float {
+    @apply rounded-xl border border-edge bg-base-100 shadow-float;
+  }
+  .gx-panel {
+    @apply rounded-2xl border border-edge bg-base-100 shadow-panel;
+  }
+
+  /* Contrôle segmenté (Carte / Avancé, période) */
+  .gx-seg {
+    @apply flex gap-0.5 rounded-[10px] bg-track p-[3px];
+  }
+  .gx-seg > button {
+    @apply inline-flex h-[30px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 bg-transparent px-3 text-[12.5px] font-semibold text-muted transition-colors;
+  }
+  .gx-seg > button:hover {
+    @apply text-base-content;
+  }
+  .gx-seg > button[aria-pressed="true"] {
+    @apply bg-seg text-base-content shadow-seg;
+  }
+  /* variante sur fond de carte : bouton actif plein */
+  .gx-seg-strong {
+    @apply gap-0.5 rounded-xl border border-edge bg-base-100 p-1 shadow-float;
+  }
+  .gx-seg-strong > button {
+    @apply h-9 rounded-[9px] px-3.5 text-[13.5px] text-nav;
+  }
+  .gx-seg-strong > button[aria-pressed="true"] {
+    @apply bg-primary text-primary-content shadow-none;
+  }
+
+  /* Puce à bascule (paramètres) */
+  .gx-chip {
+    @apply inline-flex h-[30px] max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-edge-strong bg-base-100 px-[11px] text-[12.5px] font-medium text-nav transition-colors;
+  }
+  .gx-chip > span {
+    @apply truncate;
+  }
+  .gx-chip:hover {
+    @apply border-primary;
+  }
+  .gx-chip[aria-pressed="true"] {
+    @apply border-primary bg-soft text-primary-text;
+  }
+  .gx-chip:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .gx-chip-more {
+    @apply border-dashed;
+  }
+
+  /* Titre de rubrique (MAJUSCULES grises) */
+  .gx-label {
+    @apply text-[11.5px] font-semibold tracking-[0.06em] text-muted uppercase;
+  }
+
+  /* Carte de contenu des pages */
+  .gx-card {
+    @apply rounded-box border border-edge bg-base-100;
+  }
+
+  /* Pages de texte */
+  .gx-page {
+    @apply mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10;
+  }
+  .gx-title {
+    @apply font-display text-3xl font-bold tracking-tight text-strong sm:text-4xl;
+  }
+  .gx-lead {
+    @apply mt-3 max-w-3xl text-base leading-relaxed text-muted sm:text-lg;
+  }
+  .gx-prose {
+    @apply max-w-3xl leading-relaxed;
+  }
+  .gx-prose p {
+    @apply my-4;
+  }
+  .gx-prose h2 {
+    @apply mt-10 mb-3 font-display text-xl font-bold text-strong;
+  }
+  .gx-prose a {
+    @apply font-medium underline decoration-1 underline-offset-2;
+  }
+  .gx-prose code {
+    @apply rounded bg-base-200 px-1.5 py-0.5 text-[0.9em];
+  }
+
+  /* Marqueurs de la carte */
+  .gx-marker {
+    @apply block rounded-full border-2 border-white;
+    width: 100%;
+    height: 100%;
+    background: var(--gx-marker-color);
+    box-shadow: 0 1px 3px var(--gx-pin);
+    transition: transform 0.12s;
+  }
+  .gx-marker-icon:hover .gx-marker {
+    transform: scale(1.15);
+  }
+  .gx-marker-selected .gx-marker {
+    box-shadow: 0 0 0 3px var(--gx-ring), 0 3px 8px var(--gx-pin);
+  }
+}
+
+@layer utilities {
+  .opacity-low {
+    opacity: 0.35;
+  }
+}
+
+/* Leaflet : carte et contrôles aux couleurs du thème */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--color-base-300);
+}
+.leaflet-tile-pane {
+  filter: var(--gx-map-filter);
+}
+.leaflet-control-attribution.leaflet-control {
+  @apply rounded-tl-md bg-base-100/80 px-1.5 text-[11px] text-muted;
+}
+.leaflet-control-attribution a {
+  color: var(--gx-muted);
+}
+.gx-popup .leaflet-popup-content-wrapper {
+  @apply rounded-[14px] border border-edge bg-base-100 p-0 text-base-content shadow-pop;
+}
+.gx-popup .leaflet-popup-content {
+  @apply m-0 w-[264px]! text-sm leading-normal;
+}
+.gx-popup .leaflet-popup-tip {
+  @apply border border-edge bg-base-100 shadow-none;
+}
+.gx-popup a.leaflet-popup-close-button {
+  display: none;
+}
+.gx-popup .leaflet-popup-content p {
+  margin: 0;
+}
+.modal-box:focus-visible {
+  outline: none;
+}
+/* Menus : liens de la couleur du texte, élément actif en teinte primaire douce. Hors couche :
+   DaisyUI 5 place ses composants dans la couche utilities, qui l'emporte sur components. */
+.menu {
+  --menu-active-bg: var(--gx-primary-soft);
+  --menu-active-fg: var(--gx-primary-text);
+}
+.menu li > a,
+.menu li > button {
+  color: var(--color-base-content);
+}
+.menu li > .menu-active,
+.menu li > a[aria-current="page"] {
+  background: var(--gx-primary-soft);
+  color: var(--gx-primary-text);
+  font-weight: 600;
+}
+
+/* Alertes « soft » : texte dans la couleur du texte (l'ambre d'avertissement est illisible en texte
+   sur fond clair), icône et fond dans la couleur de l'alerte */
+.alert.alert-soft {
+  color: var(--color-base-content);
+  background: color-mix(in oklab, var(--alert-color, var(--color-base-content)) 12%, var(--color-base-100));
+  border-color: color-mix(in oklab, var(--alert-color, var(--color-base-content)) 35%, var(--color-base-100));
+}
+.alert.alert-soft > svg:first-child,
+.alert.alert-soft > span:first-child:has(> svg) {
+  color: var(--alert-color, currentColor);
+}
+
+/* Champs : anneau de focus couleur primaire, plus léger que celui de DaisyUI (couleur du texte) */
+.input:focus,
+.input:focus-within,
+.select:focus,
+.select:focus-within,
+.textarea:focus {
+  --input-color: var(--color-primary);
+  outline-width: 2px;
+  outline-offset: 1px;
+  border-color: var(--color-primary);
+}
+
+/* Swagger UI (documentation de l'API) : son thème est clair, il garde un fond clair en thème sombre */
+.gx-swagger {
+  color-scheme: light;
+}
+
+/* Bouton du thème : lune en clair, soleil en sombre */
+.gx-theme-toggle > span {
+  display: inline-flex;
+}
+.gx-theme-toggle > .gx-theme-dark,
+[data-theme="sombre"] .gx-theme-toggle > .gx-theme-light {
+  display: none;
+}
+[data-theme="sombre"] .gx-theme-toggle > .gx-theme-dark {
+  display: inline-flex;
+}
+
+/* Couleurs des sources (marqueurs, légende, pastilles) : une teinte par source, la même en clair et en sombre */
+:root {
+  --gx-src-vhg: #2563a8;
+  --gx-src-sabra: #7c4dbd;
+  --gx-src-meteosuisse: #d1495b;
+  --gx-src-agrometeo: #2f8f46;
+  --gx-src-ofev: #12a3b4;
+  --gx-src-alplakes: #e8a23a;
+  --gx-src-climacity: #475569;
+  --gx-src-idaweb: #b0413e;
+}
+.gx-src-vhg { --gx-src: var(--gx-src-vhg); }
+.gx-src-sabra { --gx-src: var(--gx-src-sabra); }
+.gx-src-meteosuisse { --gx-src: var(--gx-src-meteosuisse); }
+.gx-src-agrometeo { --gx-src: var(--gx-src-agrometeo); }
+.gx-src-ofev { --gx-src: var(--gx-src-ofev); }
+.gx-src-alplakes { --gx-src: var(--gx-src-alplakes); }
+.gx-src-climacity { --gx-src: var(--gx-src-climacity); }
+.gx-src-idaweb { --gx-src: var(--gx-src-idaweb); }
+
+.gx-marker {
+  background: var(--gx-src, #64748b);
+}
+.gx-source-dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--gx-src, #64748b);
+}
+/* Nom de la source dans la bulle d'une station */
+.gx-src-badge {
+  flex: none;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--gx-src) 14%, transparent);
+  color: color-mix(in srgb, var(--gx-src) 80%, var(--color-base-content));
+}
+[data-theme="sombre"] .gx-src-badge {
+  background: color-mix(in srgb, var(--gx-src) 28%, transparent);
+  color: color-mix(in srgb, var(--gx-src) 45%, white);
+}
+
+@layer components {
+  /* Légende (bureau) et puces des sources (téléphone) : bouton à bascule */
+  .gx-legend-item {
+    @apply inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-[9px] text-[13px] font-medium text-base-content;
+  }
+  .gx-legend-item:hover {
+    @apply bg-base-200;
+  }
+  .gx-legend-chip {
+    @apply inline-flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-full border border-edge bg-base-100 px-[11px] text-[12.5px] font-semibold text-base-content shadow-[0_2px_6px_var(--gx-s08)];
+  }
+  .gx-legend-item .gx-source-dot,
+  .gx-legend-chip .gx-source-dot {
+    @apply size-[9px];
+  }
+  .gx-legend-count {
+    @apply text-xs font-medium text-muted tabular-nums;
+  }
+  .gx-legend-item[aria-pressed="false"],
+  .gx-legend-chip[aria-pressed="false"] {
+    @apply text-muted;
+  }
+  .gx-legend-item[aria-pressed="false"] .gx-source-dot,
+  .gx-legend-chip[aria-pressed="false"] .gx-source-dot {
+    background: var(--gx-off);
+  }
+  .gx-legend-item[aria-pressed="false"] .gx-legend-name,
+  .gx-legend-chip[aria-pressed="false"] .gx-legend-name {
+    @apply line-through;
+  }
+
+  /* Station de la sélection : puce (téléphone), ligne (bureau) */
+  .gx-sel-item {
+    @apply flex h-8 flex-none items-center gap-2 rounded-full border border-line bg-base-200 pr-1 pl-2.5 text-[13px] font-semibold;
+  }
+  @media (width >= 48rem) {
+    .gx-sel-item {
+      @apply h-auto gap-2.5 rounded-[10px] border-0 py-[7px] pr-1.5 pl-2.5 text-[13.5px];
+    }
+  }
+
+  /* « Dans votre sélection » (bulle d'une station) */
+  .gx-in-selection {
+    @apply inline-flex h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-ok-border bg-ok-bg text-[13.5px] font-semibold text-ok-text;
+  }
+  .gx-in-selection:hover {
+    filter: brightness(0.97);
+  }
+
+  /* Étapes d'un filtre de la vue avancée */
+  .gx-step {
+    @apply flex w-full cursor-pointer items-center gap-3 py-3 text-left text-[15px] font-semibold text-base-content;
+  }
+  .gx-step:disabled {
+    @apply cursor-not-allowed text-muted opacity-60;
+  }
+  .gx-step-num {
+    @apply flex size-6 flex-none items-center justify-center rounded-full bg-soft text-xs font-bold text-primary-text;
+  }
+  .gx-step:disabled .gx-step-num {
+    @apply bg-base-200 text-muted;
+  }
+  .gx-step-chevron {
+    @apply text-muted transition-transform;
+  }
+  .gx-step[aria-expanded="true"] .gx-step-chevron {
+    @apply rotate-180;
+  }
+  .gx-check {
+    @apply flex min-w-0 cursor-pointer items-center gap-2 text-sm;
+  }
+
+}
+
+/* Téléphone : feuille de sélection repliée ; contrôles Leaflet au-dessus de la feuille */
+@media (width < 48rem) {
+  .gx-sheet-folded #selection-scroll,
+  .gx-sheet-folded #selection-actions {
+    display: none;
+  }
+  #midas-container-map .leaflet-bottom {
+    bottom: var(--gx-sheet-h, 0px);
+  }
+}

@@ -1,90 +1,157 @@
 // Author : David Nogueiras Blanco
-// Last edition : 21.03.2024
+// Last edition : 23.12.2026
 // Project : MIDAS (HEG)
 
 //////////////////////////////////////////////////////////////////////////////////////
-// Some utils functions
+// Icons (Lucide, ISC licence), same drawings as the {% icon %} template tag
 //////////////////////////////////////////////////////////////////////////////////////
 
-function deleteSmoothlyAlertDiv(){
-    $('.divAlert:last').fadeOut(500, function(){
-        $('.divAlert:last').remove();
-    });
-    if ($('.divAlert:last').length != 0){
-        setTimeout(deleteSmoothlyAlertDiv, 2000);
+const ICONS = {
+    'x': '<path d="M18 6 6 18M6 6l12 12"/>',
+    'check': '<path d="M20 6 9 17l-5-5"/>',
+    'plus': '<path d="M12 5v14M5 12h14"/>',
+    'info': '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+    'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+    'alert': '<path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01"/>',
+};
+
+// SVG element of an icon (decorative)
+function icon(name, size = 16) {
+    const span = document.createElement('span');
+    span.className = 'inline-flex flex-none';
+    span.setAttribute('aria-hidden', 'true');
+    span.innerHTML = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">' + ICONS[name] + '</svg>';
+    return span;
+}
+
+// Small DOM helper: element(tag, "class names", text)
+function element(tag, classes = '', text = null) {
+    const node = document.createElement(tag);
+    if (classes) {
+        node.className = classes;
     }
+    if (text !== null) {
+        node.textContent = text;
+    }
+    return node;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////
-// Error message of the dashboard ('advanced' view or 'map' modal); null hides it
+// Messages
 //////////////////////////////////////////////////////////////////////////////////////
 
+// Error message of the dashboard ('advanced' view or 'map' dialog); null hides it
 function showDashboardError(message, view = 'advanced') {
     const element = document.getElementById(view == 'map' ? 'error-dashboard-message-map' : 'error-dashboard-message');
-    element.textContent = message || '';
+    element.querySelector('[data-gx-message]').textContent = message || '';
     element.hidden = !message;
 }
 
-//////////////////////////////////////////////////////////////////////////////////////
-// Manage the display between Advanced or Map mode
-//////////////////////////////////////////////////////////////////////////////////////
-
-function handleAdvancedOrMap(element) {
-    var advanced_disp = document.getElementById("midas-container-advanced");
-    var map_disp = document.getElementById("midas-container-map");
-
-    if (window.getComputedStyle(map_disp).visibility === "hidden") {
-        advanced_disp.style.visibility = 'hidden';
-        advanced_disp.style.display = 'none';
-        map_disp.style.visibility = 'visible';
-        map_disp.style.display = 'block';
-        map.invalidateSize();
-        element.innerHTML = 'Avancé';
+// Temporary message at the bottom of the screen (kind: 'warning', 'info', 'error')
+function showToast(text, kind = 'warning') {
+    let toasts = document.getElementById('gx-toasts');
+    if (!toasts) {
+        toasts = element('div', 'toast toast-end toast-bottom z-[1500]');
+        toasts.id = 'gx-toasts';
+        toasts.setAttribute('aria-live', 'polite');
+        document.body.appendChild(toasts);
     }
-    else {
-        map_disp.style.visibility = 'hidden';
-        map_disp.style.display = 'none';
-        advanced_disp.style.visibility = 'visible';
-        advanced_disp.style.display = 'inline';
-        element.innerHTML = 'Map';
-    }
+    const classes = {warning: 'alert-warning', info: 'alert-info', error: 'alert-error'};
+    const alert = element('div', 'alert alert-soft max-w-sm whitespace-normal text-sm shadow-panel ' + (classes[kind] || ''));
+    alert.setAttribute('role', 'status');
+    alert.appendChild(icon(kind == 'info' ? 'info' : 'alert', 18));
+    alert.appendChild(element('span', '', text));
+    toasts.appendChild(alert);
+    setTimeout(() => alert.remove(), 6000);
 }
 
+//////////////////////////////////////////////////////////////////////////////////////
+// Map or advanced view (buttons [data-gx-view]); the advanced view is #avance in the address
+//////////////////////////////////////////////////////////////////////////////////////
+
+function setDashboardView(view) {
+    const advanced = view == 'advanced';
+    document.getElementById("midas-container-advanced").hidden = !advanced;
+    document.getElementById("midas-container-map").hidden = advanced;
+    document.querySelectorAll('[data-gx-view]').forEach(button => {
+        button.setAttribute('aria-pressed', button.dataset.gxView == view ? 'true' : 'false');
+    });
+    if (history.replaceState) {
+        history.replaceState(null, '', advanced ? '#avance' : location.pathname + location.search);
+    }
+    if (!advanced) {
+        map.invalidateSize();
+    }
+    window.dispatchEvent(new Event('resize'));
+}
+
+document.addEventListener('click', function (event) {
+    const button = event.target.closest('[data-gx-view]');
+    if (button) {
+        setDashboardView(button.dataset.gxView);
+    }
+});
+
+//////////////////////////////////////////////////////////////////////////////////////
+// Steps of a filter of the advanced view: button[data-gx-toggle] opens or closes its aria-controls
+//////////////////////////////////////////////////////////////////////////////////////
+
+document.addEventListener('click', function (event) {
+    const button = event.target.closest('[data-gx-toggle]');
+    if (!button || button.disabled) {
+        return;
+    }
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
+});
 
 //////////////////////////////////////////////////////////////////////////////////////
 // Handle research and parallel research
 //////////////////////////////////////////////////////////////////////////////////////
 
+function filterCount() {
+    return document.querySelectorAll("[id^='accordionDashboard']").length - 1;
+}
+
+function updateAddResearchButton() {
+    const button = document.getElementById("addResearchButton");
+    button.disabled = filterCount() >= NBMAXPARALLELSEARCHS;
+    button.querySelector('[data-gx-count]').textContent = '(' + filterCount() + '/' + NBMAXPARALLELSEARCHS + ')';
+}
+
+// Titles "Filtre 1", "Filtre 2" following the order of the filters
+function renumberFilters() {
+    for (let i = 0; i < arrayCurrentIdx.length; i++) {
+        document.querySelector("#title" + arrayCurrentIdx[i].toString()).textContent = "Filtre " + (i + 1);
+    }
+    // a single filter cannot be removed
+    document.querySelectorAll("[id^='accordionDashboard'] .delete-search").forEach(button => {
+        button.hidden = arrayCurrentIdx.length < 2;
+    });
+}
+
 // Add research div for the advanced view
-function addResearch(pageLoaded=true){
+function addResearch(){
     // Check if it is possible to add a new research interface
-    if (document.querySelectorAll("[id^='accordionDashboard']").length < NBMAXPARALLELSEARCHS+1) {
+    if (filterCount() < NBMAXPARALLELSEARCHS) {
 
         // Clone accordionDashboard0 that is used as reference and display the it
         var clone = document.getElementById("accordionDashboard0").cloneNode(true);
         clone.removeAttribute("hidden");
 
         // Modify the index of the element of the new accordion
-        Array.from(clone.querySelectorAll("[id*='0']")).map(element => element.id = element.id.replace("0", idxResearch.toString()));
-        clone.id = clone.id.replace("0", idxResearch.toString());
-        Array.from(clone.querySelectorAll("[data-bs-target*='0']")).map(element => element.setAttribute("data-bs-target", element.getAttribute("data-bs-target").replace("0", idxResearch.toString())));
-        Array.from(clone.querySelectorAll("[for*='0']")).map(element => element.setAttribute("for", element.getAttribute("for").replace("0", idxResearch.toString())));
-        Array.from(clone.querySelectorAll("[onclick*='0']")).map(element => element.setAttribute("onclick", element.getAttribute("onclick").replace("0", idxResearch.toString())));
-
-        // Create a const containing the title of the new research created
-        const titleOfFilter = clone.querySelector("#title"+idxResearch.toString())
+        const index = idxResearch.toString();
+        Array.from(clone.querySelectorAll("[id*='0']")).map(element => element.id = element.id.replace("0", index));
+        clone.id = clone.id.replace("0", index);
+        ["aria-controls", "aria-labelledby", "for", "onclick"].forEach(attribute => {
+            Array.from(clone.querySelectorAll("[" + attribute + "*='0']")).map(element =>
+                element.setAttribute(attribute, element.getAttribute(attribute).replace("0", index)));
+        });
 
         // Add new index inside the array that will contain the current indexes
         arrayCurrentIdx.push(idxResearch);
-
-        // Edit the title of the new research by using the position in the array as displayed element
-        if (pageLoaded){
-            titleOfFilter.innerHTML = "Données : <span class='change-animation'>filtre " + (arrayCurrentIdx.indexOf(idxResearch)+1).toString()+"</span>";
-        }
-        else {
-            titleOfFilter.innerHTML = "Données : <span>filtre " + (arrayCurrentIdx.indexOf(idxResearch)+1).toString()+"</span>";
-        }
-
         idxResearch++;
 
         // Create new arrays that will contain the data of the new research inside of the elements array
@@ -95,16 +162,14 @@ function addResearch(pageLoaded=true){
         var target = document.querySelector("#addResearchDiv");
         target.parentNode.insertBefore(clone, target);
 
+        renumberFilters();
         handleSubmitButton();
     }
-    // Check if the addResearchButton was not already disabled and if we exceed the size max accepted for the research interfaces
-    if (document.getElementById("addResearchButton").getAttribute("disabled")==null && document.querySelectorAll("[id^='accordionDashboard']").length >= NBMAXPARALLELSEARCHS+1) {
-        document.getElementById("addResearchButton").setAttribute("disabled", true);
-    }
-    document.getElementById("addResearchButton").innerHTML = "Ajouter une recherche ("+(document.querySelectorAll("[id^='accordionDashboard']").length-1)+"/"+NBMAXPARALLELSEARCHS+`) <i class="fa-solid fa-circle-plus"></i>`;
+    updateAddResearchButton();
 }
 
-window.addEventListener("load", addResearch(false));
+// First filter, shown when the page opens
+addResearch();
 
 // Activates or deactivates the submit button
 // Check if required data is filled
@@ -116,19 +181,14 @@ function handleSubmitButton(){
             wait4submit = true;
         }
     })
-    if (wait4submit || domDates.length == 1){
-        document.getElementById('submitButton').disabled = true;
-        document.getElementById('downloadButton').disabled = true;
-    }
-    else {
-        document.getElementById('submitButton').disabled = false;
-        document.getElementById('downloadButton').disabled = false;
-    }
+    const disabled = wait4submit || domDates.length == 1;
+    document.getElementById('submitButton').disabled = disabled;
+    document.getElementById('downloadButton').disabled = disabled;
 }
 
 // Remove research div for the advanced view
 function removeResearch(e, idx){
-    e.parentElement.remove()
+    e.closest("[id^='accordionDashboard']").remove();
 
     // Remove arrays with the data from the differents arrays of elements
     var index = arrayCurrentIdx.indexOf(idx);
@@ -139,15 +199,6 @@ function removeResearch(e, idx){
         parameters.splice(index, 1);
     }
     handleSubmitButton();
-
-    for (let i = 0; i < arrayCurrentIdx.length; i++) {
-        const titleOfFilter = document.querySelector("#title"+arrayCurrentIdx[i].toString());
-        titleOfFilter.innerHTML = "Données : <span class='change-animation'>filtre " + (arrayCurrentIdx.indexOf(arrayCurrentIdx[i])+1).toString()+"</span>";
-    }
-
-    // Check if addResearchButton is already disable and if the number of simultaneous researchs are below the max
-    if (document.getElementById("addResearchButton").getAttribute("disabled")!=null && document.querySelectorAll("[id^='accordionDashboard']").length < NBMAXPARALLELSEARCHS+1) {
-        document.getElementById("addResearchButton").removeAttribute("disabled");
-    }
-    document.getElementById("addResearchButton").innerHTML = "Ajouter une recherche ("+(document.querySelectorAll("[id^='accordionDashboard']").length-1)+"/"+NBMAXPARALLELSEARCHS+`) <i class="fa-solid fa-circle-plus"></i>`;
+    renumberFilters();
+    updateAddResearchButton();
 }

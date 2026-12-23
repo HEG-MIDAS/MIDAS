@@ -33,3 +33,7 @@ packaging_merge_csv_by_date/build/
 # Collecteurs : verrous et fichiers temporaires d'écriture
 media/.collect_*.lock
 media/.tmp/
+
+# Feuille de style construite par frontend/ (npm run build) : jamais versionnée
+MIDAS/MIDAS_app/static/css/gexplore.css
+frontend/node_modules/

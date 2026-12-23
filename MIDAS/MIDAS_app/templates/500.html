@@ -1,13 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+{# Page autonome : aucune dépendance au contexte, à la base de données ni aux balises du site #}
+<html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>Erreur</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Erreur — GExplore</title>
+    <script>
+        (function () {
+            var theme = null;
+            try { theme = localStorage.getItem('gx-theme'); } catch (e) {}
+            if (theme !== 'clair' && theme !== 'sombre') {
+                theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'sombre' : 'clair';
+            }
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="/static/css/gexplore.css">
 </head>
-<body>
-    <h1>Erreur 500</h1>
-    <p>Le serveur semble avoir un problème, réessayez plus tard.</p>
+<body class="flex min-h-dvh items-center">
+    <main class="gx-page flex flex-col items-start gap-4">
+        <p class="gx-label">Erreur 500</p>
+        <h1 class="gx-title">Le serveur a rencontré un problème</h1>
+        <p class="max-w-xl text-muted">Réessayez dans quelques instants.</p>
+        <a href="/" class="btn btn-primary mt-2">Retour à la carte</a>
+    </main>
 </body>
 </html>

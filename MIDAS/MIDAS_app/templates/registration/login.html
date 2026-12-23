@@ -1,40 +1,23 @@
 {% extends 'layouts/registration.html' %}
 
+{% block registration_head %}Connexion{% endblock %}
 {% block registration_title %}Connexion{% endblock %}
 
 {% block registration_content %}
-{% if user.is_authenticated%}
-<div class="mb-3 row justify-content-center">
-    <p class="col-sm-12 text-center">Vous êtes déjà connecté. Souhaitez-vous vous <button type="submit" form="logout-form" class="btn btn-link p-0 align-baseline">déconnecter</button>?</p>
-</div>
+{% if user.is_authenticated %}
+<p class="text-center">Vous êtes déjà connecté. Souhaitez-vous vous <button type="submit" form="logout-form" class="link link-primary">déconnecter</button> ?</p>
 {% else %}
-<form method="post">
+<form method="post" class="flex flex-col gap-4">
     {% csrf_token %}
-    <div class="mb-3 row justify-content-center">
-        <label for="id_username" class="col-sm-5 col-form-label">Nom d'utilisateur</label>
-        <div class="col-sm-7">
-            <input type="text" class="form-control" name="username" id="id_username">
-        </div>
-    </div>
-    <div class="mb-3 row justify-content-center">
-        <label for="id_password" class="col-sm-5 col-form-label">Mot de passe</label>
-        <div class="col-sm-7">
-            <input type="password" class="form-control" name="password">
-        </div>
-    </div>
-    <div class="mb-3 row justify-content-center">
-        <div class="col-sm-12">
-            <a href="/reset-password">Mot de passe oublié?</a>
-        </div>
-    </div>
-    <div class="mb-3 row justify-content-center">
-        <div class="col-sm-12">
-            <a href="/registration">Vous n'avez pas de compte ? Inscrivez-vous !</a>
-        </div>
-    </div>
-    <div class="mb-3 row justify-content-center">
-        <button type="submit" class="col-sm-3 btn btn-primary">Connexion</button>
-    </div>
+    <label class="flex flex-col gap-1.5 text-sm font-medium" for="id_username">Nom d'utilisateur
+        <input type="text" class="input w-full text-base" name="username" id="id_username" autocomplete="username" autocapitalize="none" required autofocus>
+    </label>
+    <label class="flex flex-col gap-1.5 text-sm font-medium" for="id_password">Mot de passe
+        <input type="password" class="input w-full text-base" name="password" id="id_password" autocomplete="current-password" required>
+    </label>
+    <a href="/reset-password" class="self-end text-sm">Mot de passe oublié ?</a>
+    <button type="submit" class="btn btn-primary mt-1 w-full">Connexion</button>
+    <p class="text-center text-sm text-muted">Les comptes sont créés par l'équipe GExplore.</p>
 </form>
 {% endif %}
 {% endblock %}

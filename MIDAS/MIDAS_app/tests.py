@@ -86,10 +86,46 @@ class AssetTagTest(TestCase):
         return Template("{% load assets %}{% asset '" + path + "' %}").render(Context())
 
     def test_versioned_url(self):
-        self.assertRegex(self.render('css/main.css'), r'^/static/css/main\.css\?v=[0-9a-f]{10}$')
+        self.assertRegex(self.render('js/site.js'), r'^/static/js/site\.js\?v=[0-9a-f]{10}$')
 
     def test_unknown_file_has_no_version(self):
         self.assertEqual(self.render('css/inexistant.css'), '/static/css/inexistant.css')
+
+    def test_rebuilt_file_gets_a_new_version(self):
+        with tempfile.TemporaryDirectory() as folder, override_settings(STATICFILES_DIRS=[folder]):
+            path = os.path.join(folder, 'reconstruit.css')
+            with open(path, 'w') as f:
+                f.write('a{color:red}')
+            first = self.render('reconstruit.css')
+            with open(path, 'w') as f:
+                f.write('a{color:blue}')
+            os.utime(path, ns=(1, 1))
+            self.assertNotEqual(first, self.render('reconstruit.css'))
+
+
+class TemplateTagsTest(TestCase):
+    """Pastille des sources de la barre de navigation et icônes SVG."""
+
+    def render(self, text):
+        from django.template import Context, Template
+        return Template(text).render(Context())
+
+    def test_sources_online_levels(self):
+        from MIDAS_app.source_status import SOURCES
+        from MIDAS_app.templatetags.sources import sources_online
+        total = len(SOURCES)
+        for down, level in [(0, 'ok'), (1, 'warn'), (total, 'ko')]:
+            with self.subTest(down=down), mock.patch('MIDAS_app.templatetags.sources.unavailable_count', return_value=down):
+                self.assertEqual(sources_online(), {'online': total - down, 'total': total, 'level': level})
+
+    def test_icon(self):
+        svg = self.render("{% load icons %}{% icon 'search' 16 'text-muted' %}")
+        self.assertIn('width="16"', svg)
+        self.assertIn('class="text-muted', svg)
+        self.assertIn('aria-hidden="true"', svg)
+        self.assertIn('<circle', svg)
+        with self.assertRaises(Exception):
+            self.render("{% load icons %}{% icon 'inexistante' %}")
 
 
 class RegistrationDisabledTest(TestCase):
@@ -112,6 +148,53 @@ class RegistrationDisabledTest(TestCase):
         self.assertNotContains(response, '/registration')
         self.assertNotContains(response, 'Inscription')
         self.assertContains(response, 'href="/login"')
+
+
+class PagesTest(TestCase):
+    """Les pages du site s'affichent avec la nouvelle feuille de style (Tailwind CSS + DaisyUI)."""
+
+    def setUp(self):
+        status_patch = mock.patch('MIDAS_app.templatetags.sources.unavailable_count', return_value=1)
+        status_patch.start()
+        self.addCleanup(status_patch.stop)
+
+    def get(self, url, status=200):
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status, url)
+        return response
+
+    def test_public_pages(self):
+        statuses = [{'name': 'VHG', 'slug': 'vhg', 'site': 'https://example.invalid', 'available': False}]
+        with mock.patch('MIDAS_app.views.statuses', return_value=statuses), \
+                mock.patch('MIDAS_app.views.requests.get', side_effect=OSError):
+            for url in ['/', '/a-propos/', '/statut/', '/login/', '/hackathon/', '/api/doc/', '/reset-password/']:
+                with self.subTest(url=url):
+                    response = self.get(url)
+                    self.assertContains(response, '/static/css/gexplore.css')
+                    self.assertNotContains(response, 'bootstrap')
+                    self.assertNotContains(response, 'font-awesome')
+            self.assertContains(self.get('/statut/'), 'Hors ligne')
+
+    def test_navbar_pill_and_theme(self):
+        with mock.patch('MIDAS_app.views.requests.get', side_effect=OSError):
+            response = self.get('/a-propos/')
+        self.assertContains(response, 'gx-pill gx-pill-warn')
+        self.assertContains(response, 'data-gx-theme-toggle')
+        self.assertContains(response, 'aria-current="page"')
+
+    def test_not_found_page(self):
+        self.assertContains(self.get('/page-inexistante/', 404), 'Retour à la carte', status_code=404)
+
+    def test_account_pages(self):
+        user = User.objects.create_user(username='lecteur', email='lecteur@example.invalid', password='x')
+        self.client.force_login(user)
+        for url in ['/manage-favorite', '/manage-token/', '/change-password/', '/login/']:
+            with self.subTest(url=url):
+                response = self.get(url)
+                self.assertContains(response, 'form="logout-form"')
+                self.assertContains(response, 'id="logout-form"', count=1)
+        self.client.post('/logout/')
+        self.assertEqual(self.client.get('/manage-token/').status_code, 302)
 
 
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}

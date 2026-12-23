@@ -7,12 +7,12 @@ from django.utils.safestring import mark_safe
 register = template.Library()
 @register.simple_tag
 def check_type(filename):
-    if(filename.endswith('.zip')):
-        return 'fa-file-zipper'
-    elif(filename.endswith('.csv')):
-        return 'fa-file-csv'
-    else:
-        return 'fa-file'
+    """Icône d'un fichier (templatetags/icons.py) : {% check_type name as kind %}{% icon kind %}"""
+    if filename.endswith('.zip'):
+        return 'file-archive'
+    elif filename.endswith('.csv'):
+        return 'file-table'
+    return 'file'
 
 @register.filter(name='split')
 def split(value, key):

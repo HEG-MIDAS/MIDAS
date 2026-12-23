@@ -1,0 +1,14 @@
+{
+  "name": "gexplore-frontend",
+  "private": true,
+  "description": "Feuille de style du site (Tailwind CSS 4 + DaisyUI 5) : MIDAS/MIDAS_app/static/css/gexplore.css",
+  "scripts": {
+    "build": "tailwindcss -i ./gexplore.css -o ../MIDAS/MIDAS_app/static/css/gexplore.css --minify",
+    "watch": "tailwindcss -i ./gexplore.css -o ../MIDAS/MIDAS_app/static/css/gexplore.css --watch=always"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4",
+    "daisyui": "^5",
+    "tailwindcss": "^4"
+  }
+}
