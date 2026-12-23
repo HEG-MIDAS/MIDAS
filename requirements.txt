@@ -5,9 +5,7 @@
 Django==5.2.18
 djangorestframework==3.18.3
 django-compressor==4.6.0
-django-simple-captcha==0.7.0
 django-extensions==4.1
-django-ranged-response==0.2.0
 django-appconf==1.2.0
 asgiref==3.13.0
 sqlparse==0.6.0

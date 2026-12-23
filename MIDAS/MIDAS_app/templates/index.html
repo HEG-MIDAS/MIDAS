@@ -13,17 +13,6 @@
      <script src="//ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js"></script>
 {% endblock %}
 
-{% block body_alert %}
-    {% if accountCreated == True %}
-        <div class="container-fluid justify-content-center mt-2">
-            <div class="alert alert-success alert-dismissible text-center balise-infos" role="alert">
-                Votre compte a bien été créé !
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        </div>
-    {% endif %}
-{% endblock %}
-
 {% block body_content %}
 
 {% csrf_token %}
