@@ -2,17 +2,16 @@
 # Mise a jour : `pip install -U <paquet>` dans le devcontainer, puis reporter la version ici.
 
 # Django et applications
-Django==5.2.18
+Django==5.2.20
 djangorestframework==3.18.3
 django-compressor==4.6.0
 django-extensions==4.1
 django-appconf==1.2.0
 asgiref==3.13.0
-sqlparse==0.6.0
+sqlparse==0.6.1
 tzdata==2026.5
 rcssmin==1.3.0
 rjsmin==1.3.0
-pillow==13.0.0
 # Sert les fichiers statiques en production (DEBUG=False, pas de serveur web devant)
 whitenoise==6.12.0
 # Serveur HTTP de production (MIDAS_docker_launcher.sh)
