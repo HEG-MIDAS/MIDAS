@@ -202,7 +202,7 @@ paths:
   /api/favorites-group/:
     get:
       operationId: listGroupOfFavorites
-      summary: List all Favorites
+      summary: List the favorite groups of the authenticated user
       parameters: []
       responses:
         '200':
@@ -218,7 +218,7 @@ paths:
   /api/favorites-group/{id}/:
     get:
       operationId: retrieveGroupOfFavorite
-      summary: Retrieve a specific Favorite by the id
+      summary: Retrieve one of your favorite groups by the id
       parameters:
       - name: id
         in: path
@@ -238,7 +238,7 @@ paths:
   /api/favorites-group/{slug}/:
     get:
       operationId: retrieveGroupOfFavoriteSlug
-      summary: Retrieve a specific Favorite by the slug
+      summary: Retrieve one of your favorite groups by the slug
       parameters:
       - name: slug
         in: path
@@ -280,6 +280,7 @@ paths:
     post:
       operationId: createSearch
       summary: "Search datas in files"
+      description: "At most 8 stations, 8 parameters and 50 years per request."
       parameters: []
       requestBody:
         content:

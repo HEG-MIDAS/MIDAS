@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/3.1/ref/settings/
 """
 import os
+import tempfile
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -139,7 +140,20 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_THROTTLE_RATES': {
         'anon': '100/day',
-        'user': '10000/day'
+        'user': '10000/day',
+        # tableau de bord (MIDAS_api/limits.py) : par session, et plafond commun à tous les visiteurs
+        'dashboard': '120/min',
+        'dashboard_global': '1200/min',
+        'dashboard_data': '30/min',
+        'dashboard_data_global': '120/min',
+    }
+}
+
+# Cache partagé par les processus gunicorn d'un même conteneur (compteurs des limites de débit)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': os.path.join(tempfile.gettempdir(), 'midas-cache'),
     }
 }
 
