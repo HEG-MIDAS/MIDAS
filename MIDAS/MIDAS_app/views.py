@@ -16,6 +16,7 @@ from os import listdir
 from os.path import isfile, join, splitext
 from .forms import DateSelection, TokenForm
 from .models import GroupOfFavorite, Favorite, Token, Source, Station
+from . import seo
 from MIDAS_app.models import Favorite, User
 from django.middleware import csrf
 from django.views.decorators.csrf import csrf_protect
@@ -412,4 +413,12 @@ def about(request):
 def hackathon(request):
     log_visit(request, request.user)
     return render(request, 'hackathon.html')
+
+
+def robots_txt(request):
+    return HttpResponse(seo.robots_txt(request), content_type='text/plain; charset=utf-8')
+
+
+def sitemap_xml(request):
+    return render(request, 'sitemap.xml', {'urls': seo.sitemap_urls(request)}, content_type='application/xml; charset=utf-8')
 

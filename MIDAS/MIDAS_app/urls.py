@@ -26,4 +26,7 @@ urlpatterns=[
     path('a-propos/', views.about, name='about'),
     # Hackhaton page path
     path('hackathon/', views.hackathon, name='hackathon'),
+    # Search engines
+    path('robots.txt', views.robots_txt, name='robots_txt'),
+    path('sitemap.xml', views.sitemap_xml, name='sitemap_xml'),
 ]
